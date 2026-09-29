@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-035",
+  "title": "Privilege escalation via Azure AD role misassignment",
+  "description": "A user was mistakenly assigned Global Administrator and performed unauthorized configuration changes.",
+  "severity": "HIGH",
+  "attack_type": "Privilege Escalation",
+  "asset": "azure-ad",
+  "user": "user-it-support",
+  "indicators": ["global admin assignment", "unauthorized conditional access changes", "audit log gaps"],
+  "timestamp": "2026-08-27T14:15:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Role was assigned without approval and remained active longer than needed.",
+  "investigation": "Reviewed Azure AD audit logs, role assignments, and configuration changes.",
+  "actions_taken": ["remove role", "review all assignments", "enable PIM", "approval workflow"],
+  "runbook_used": "Azure AD Role Review Runbook",
+  "action_outcome": "Role removal and PIM prevented further unauthorized changes.",
+  "resolution": "PIM enforced and approval workflows added for privileged roles.",
+  "post_mortem": "Excessive privileges were granted without justification or time limits.",
+  "lessons_learned": "Use Privileged Identity Management and time-bound role assignments."
+}

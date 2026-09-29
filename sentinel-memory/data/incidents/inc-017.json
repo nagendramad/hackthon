@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-017",
+  "title": "Compromised admin account via password spray",
+  "description": "Attackers used a password spray against admin accounts and compromised one account.",
+  "severity": "CRITICAL",
+  "attack_type": "Compromised Account",
+  "asset": "azure-ad",
+  "user": "admin-ops1",
+  "indicators": ["password spray", "admin account compromise", "MFA bypass attempt"],
+  "timestamp": "2026-09-14T02:10:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Admin account reused a weak password and did not have enforced MFA.",
+  "investigation": "Reviewed sign-in logs, MFA logs, and attacker source IPs.",
+  "actions_taken": ["reset password", "enforce MFA", "block source IPs", "admin password policy review"],
+  "runbook_used": "Admin Compromise Runbook",
+  "action_outcome": "MFA enforcement and password reset stopped further abuse.",
+  "resolution": "MFA enforced for all admins and privileged access review completed.",
+  "post_mortem": "Weak admin password hygiene allowed initial compromise.",
+  "lessons_learned": "Require MFA for all privileged accounts and enforce strong password policies."
+}

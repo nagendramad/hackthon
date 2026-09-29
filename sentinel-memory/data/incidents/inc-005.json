@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-005",
+  "title": "Credential theft from exposed configuration file",
+  "description": "A public-facing app repository contained hardcoded database credentials that were harvested by a scanner.",
+  "severity": "HIGH",
+  "attack_type": "Credential Theft",
+  "asset": "APP-301",
+  "user": "svc-app",
+  "indicators": ["hardcoded password", "public repository", "unauthorized database queries"],
+  "timestamp": "2026-09-25T17:30:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Developer committed secrets to a public repository.",
+  "investigation": "Identified leaked credentials, reviewed database access logs, and scanned for additional secrets.",
+  "actions_taken": ["rotate database password", "revoke API key", "enable secret scanning", "remove repo exposure"],
+  "runbook_used": "Exposed Credentials Runbook",
+  "action_outcome": "Credential rotation and secret scanning stopped unauthorized access.",
+  "resolution": "Credentials rotated, secrets removed from repo, and secret scanning enforced.",
+  "post_mortem": "Secret scanning should run before merge; manual review missed the exposure.",
+  "lessons_learned": "Enforce pre-commit secret scanning and rotate credentials immediately after exposure."
+}

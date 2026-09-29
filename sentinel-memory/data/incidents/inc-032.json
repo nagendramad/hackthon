@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-032",
+  "title": "DDoS attack on customer-facing API",
+  "description": "A volumetric DDoS attack overwhelmed the customer API, causing service degradation.",
+  "severity": "HIGH",
+  "attack_type": "DDoS",
+  "asset": "customer-api",
+  "user": "external-customers",
+  "indicators": ["traffic spike", "volumetric flood", "service degradation"],
+  "timestamp": "2026-08-30T06:55:00Z",
+  "status": "RESOLVED",
+  "root_cause": "API was not protected by rate limiting or DDoS mitigation at the edge.",
+  "investigation": "Analyzed traffic patterns, source IPs, and WAF logs.",
+  "actions_taken": ["enable WAF rate limiting", "engage DDoS mitigation", "traffic filtering", "incident review"],
+  "runbook_used": "DDoS Response Runbook",
+  "action_outcome": "DDoS mitigation and rate limiting restored service availability.",
+  "resolution": "Edge protection enabled and rate limits tuned.",
+  "post_mortem": "Mitigation activation was delayed by approval process.",
+  "lessons_learned": "Pre-configure DDoS mitigation and enable automatic activation thresholds."
+}

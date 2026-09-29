@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-030",
+  "title": "Token misuse by third-party integration",
+  "description": "A third-party integration misused its API token to query unauthorized customer segments.",
+  "severity": "MEDIUM",
+  "attack_type": "Token Abuse",
+  "asset": "CRM-api",
+  "user": "integration-partner",
+  "indicators": ["unauthorized API scope", "abnormal query volume", "customer segment access"],
+  "timestamp": "2026-09-01T17:50:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Integration token had excessive permissions and lacked usage monitoring.",
+  "investigation": "Reviewed CRM API logs, token scopes, and integration request patterns.",
+  "actions_taken": ["revoke token", "restrict scopes", "usage monitoring", "integration review"],
+  "runbook_used": "API Token Misuse Runbook",
+  "action_outcome": "Token revocation and scope restriction stopped unauthorized access.",
+  "resolution": "Token scopes reduced and API usage monitoring enabled.",
+  "post_mortem": "Excessive token permissions created unnecessary data exposure.",
+  "lessons_learned": "Assign least-privilege token scopes and monitor third-party API usage continuously."
+}

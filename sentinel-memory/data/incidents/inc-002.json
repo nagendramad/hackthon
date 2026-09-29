@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-002",
+  "title": "Phishing campaign targeting finance team",
+  "description": "Multiple finance users received credential-harvesting emails from a spoofed vendor domain.",
+  "severity": "MEDIUM",
+  "attack_type": "Phishing",
+  "asset": "mail-gateway",
+  "user": "finance-team",
+  "indicators": ["spoofed sender", "malicious attachment", "credential harvesting form"],
+  "timestamp": "2026-09-28T14:22:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Users submitted credentials to a fake vendor login page.",
+  "investigation": "Reviewed mail logs, user-reported emails, and proxy connections to the phishing domain.",
+  "actions_taken": ["block sender domain", "reset affected passwords", "user awareness reminder"],
+  "runbook_used": "Phishing Response Runbook",
+  "action_outcome": "Blocking the domain and resetting passwords stopped further account compromise.",
+  "resolution": "Domain blocked, passwords reset, and security awareness reminder sent.",
+  "post_mortem": "Quick reporting limited exposure; delayed reporting increases credential reuse risk.",
+  "lessons_learned": "Reinforce phishing reporting channels and shorten credential reset SLAs for finance roles."
+}

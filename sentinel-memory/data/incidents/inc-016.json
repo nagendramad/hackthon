@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-016",
+  "title": "Insider data exfiltration via USB",
+  "description": "A departing employee copied sensitive customer data to a USB drive before resignation.",
+  "severity": "HIGH",
+  "attack_type": "Data Exfiltration",
+  "asset": "file-server",
+  "user": "employee-jsmith",
+  "indicators": ["USB file copy", "large outbound file transfer", "DLP alert"],
+  "timestamp": "2026-09-15T08:50:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Departing employee retained USB access despite HR offboarding delay.",
+  "investigation": "Reviewed DLP logs, file access records, and USB device history.",
+  "actions_taken": ["disable account", "recover USB data", "HR process review", "DLP rule update"],
+  "runbook_used": "Insider Threat Runbook",
+  "action_outcome": "Account disablement and HR process review prevented further data movement.",
+  "resolution": "DLP rules tightened and automated offboarding enforced.",
+  "post_mortem": "Offboarding lag created an insider risk window.",
+  "lessons_learned": "Automate offboarding and disable removable media access for departing employees."
+}

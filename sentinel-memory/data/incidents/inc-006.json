@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-006",
+  "title": "Suspicious VPN login from unusual location",
+  "description": "A user account logged into VPN from a high-risk country outside normal working hours.",
+  "severity": "MEDIUM",
+  "attack_type": "Suspicious Login",
+  "asset": "vpn-gateway",
+  "user": "employee-asmith",
+  "indicators": ["impossible travel", "new device fingerprint", "high-risk geolocation"],
+  "timestamp": "2026-09-24T03:15:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Valid credentials were likely sold on a dark web marketplace.",
+  "investigation": "Reviewed VPN logs, MFA logs, and recent password reset requests.",
+  "actions_taken": ["block VPN source IP", "force MFA re-enrollment", "password reset", "threat intel lookup"],
+  "runbook_used": "Anomalous Login Runbook",
+  "action_outcome": "Blocking the source IP and resetting credentials prevented further access.",
+  "resolution": "IP blocked, password reset, and MFA re-enrollment completed.",
+  "post_mortem": "User did not notice unauthorized access until security team alerted them.",
+  "lessons_learned": "Enable geofencing and notify users immediately on anomalous logins."
+}

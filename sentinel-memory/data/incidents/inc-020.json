@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-020",
+  "title": "Web shell on public-facing web server",
+  "description": "A web shell was discovered on a public-facing web server after suspicious outbound traffic was observed.",
+  "severity": "CRITICAL",
+  "attack_type": "Web Shell",
+  "asset": "WEB-01",
+  "user": "www-data",
+  "indicators": ["web shell", "outbound C2", "unexpected file creation"],
+  "timestamp": "2026-09-11T23:40:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Unpatched web application vulnerability allowed web shell upload.",
+  "investigation": "Identified web shell, reviewed access logs, and determined vulnerability exploited.",
+  "actions_taken": ["take server offline", "remove web shell", "patch vulnerability", "WAF rule update"],
+  "runbook_used": "Web Compromise Runbook",
+  "action_outcome": "Server isolation and patching stopped attacker activity; WAF rules hardened defenses.",
+  "resolution": "Server reimaged, patch applied, and WAF rules updated.",
+  "post_mortem": "Patch lag created an exploitable window; WAF blocked similar uploads post-incident.",
+  "lessons_learned": "Reduce patch SLAs for public-facing apps and enforce WAF rules against shell uploads."
+}

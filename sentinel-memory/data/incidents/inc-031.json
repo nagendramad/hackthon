@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-031",
+  "title": "Malicious browser extension harvesting cookies",
+  "description": "A malicious browser extension harvested session cookies from multiple employees.",
+  "severity": "HIGH",
+  "attack_type": "Credential Theft",
+  "asset": "workstation-browser",
+  "user": "multiple-users",
+  "indicators": ["malicious extension", "cookie exfiltration", "account takeovers"],
+  "timestamp": "2026-08-31T13:10:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Users installed a browser extension from an untrusted source.",
+  "investigation": "Reviewed browser extension logs, cookie theft indicators, and account access patterns.",
+  "actions_taken": ["remove extension", "reset cookies", "block extension source", "user awareness"],
+  "runbook_used": "Browser Compromise Runbook",
+  "action_outcome": "Extension removal and cookie resets stopped session hijacking.",
+  "resolution": "Extension source blocked and browser allowlisting enforced.",
+  "post_mortem": "Extension permissions were overly broad and granted by users without review.",
+  "lessons_learned": "Enforce browser extension allowlisting and educate users on extension risks."
+}

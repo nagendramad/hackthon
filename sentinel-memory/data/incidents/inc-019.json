@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-019",
+  "title": "Unauthorized cloud resource provisioning",
+  "description": "A compromised employee account provisioned expensive cloud resources for crypto mining.",
+  "severity": "MEDIUM",
+  "attack_type": "Resource Abuse",
+  "asset": "AWS-account",
+  "user": "cloud-admin",
+  "indicators": ["unexpected EC2 instances", "cryptomining process", "spike in cloud spend"],
+  "timestamp": "2026-09-12T07:15:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Compromised cloud admin account lacked spending guardrails and anomaly alerts.",
+  "investigation": "Reviewed billing alerts, IAM activity, and instance configurations.",
+  "actions_taken": ["terminate instances", "revoke access", "enable budget alerts", "least privilege review"],
+  "runbook_used": "Cloud Abuse Runbook",
+  "action_outcome": "Instance termination and access revocation stopped abuse; budget alerts prevented recurrence.",
+  "resolution": "Spending guardrails and least-privilege policies enforced.",
+  "post_mortem": "Cost anomaly detection lagged by hours; faster alerts would reduce financial impact.",
+  "lessons_learned": "Enable cloud budget alerts with low thresholds and require approval for large instance types."
+}

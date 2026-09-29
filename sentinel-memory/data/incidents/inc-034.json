@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-034",
+  "title": "Cryptominer infection via unpatched server",
+  "description": "An unpatched server was compromised and used for cryptomining, causing performance degradation.",
+  "severity": "HIGH",
+  "attack_type": "Malware",
+  "asset": "SRV-410",
+  "user": "svc-backup",
+  "indicators": ["high CPU usage", "cryptominer process", "unpatched vulnerability"],
+  "timestamp": "2026-08-28T07:45:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Server was missing critical security patches and lacked runtime monitoring.",
+  "investigation": "Reviewed process telemetry, vulnerability scan results, and network connections.",
+  "actions_taken": ["isolate server", "remove malware", "patch server", "performance monitoring"],
+  "runbook_used": "Malware Response Runbook",
+  "action_outcome": "Isolation and patching stopped cryptomining and restored performance.",
+  "resolution": "Server patched, monitoring enabled, and vulnerability SLAs tightened.",
+  "post_mortem": "Patch delay created an exploitable window.",
+  "lessons_learned": "Enforce patch SLAs for internet-facing and critical internal servers."
+}

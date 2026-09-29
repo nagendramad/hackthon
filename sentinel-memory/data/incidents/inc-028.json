@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-028",
+  "title": "Phishing leading to MFA fatigue attack",
+  "description": "After a phishing email, attackers launched an MFA fatigue attack and gained account access.",
+  "severity": "HIGH",
+  "attack_type": "Phishing",
+  "asset": "azure-ad",
+  "user": "executive-cto",
+  "indicators": ["MFA bombing", "phishing link", "account takeover"],
+  "timestamp": "2026-09-03T19:45:00Z",
+  "status": "RESOLVED",
+  "root_cause": "User approved multiple MFA prompts after phishing redirected them to a fake portal.",
+  "investigation": "Reviewed sign-in logs, MFA logs, and phishing campaign telemetry.",
+  "actions_taken": ["block attacker IP", "reset password", "number matching MFA", "user retraining"],
+  "runbook_used": "MFA Fatigue Runbook",
+  "action_outcome": "Number matching MFA and user awareness training reduced fatigue attack success.",
+  "resolution": "Number matching enforced and targeted phishing awareness completed.",
+  "post_mortem": "Push-approval fatigue enabled the attacker after initial phishing.",
+  "lessons_learned": "Use phishing-resistant MFA and number matching for high-risk accounts."
+}

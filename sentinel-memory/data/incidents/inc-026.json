@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-026",
+  "title": "Reconnaissance scan from internal compromised host",
+  "description": "A compromised internal host performed an internal reconnaissance scan before attempting lateral movement.",
+  "severity": "HIGH",
+  "attack_type": "Reconnaissance",
+  "asset": "internal-network",
+  "user": "workstation-user5",
+  "indicators": ["internal port scan", "AD enumeration", "SMB brute force"],
+  "timestamp": "2026-09-05T20:10:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Workstation was compromised via a phishing attachment and used for internal scanning.",
+  "investigation": "Reviewed NDR alerts, EDR telemetry, and network flow data.",
+  "actions_taken": ["isolate workstation", "reset credentials", "network segmentation review", "forensic image"],
+  "runbook_used": "Internal Reconnaissance Runbook",
+  "action_outcome": "Isolation and credential reset stopped further scanning.",
+  "resolution": "Workstation reimaged, credentials reset, and network segmentation improved.",
+  "post_mortem": "Early NDR detection allowed faster containment before lateral movement.",
+  "lessons_learned": "Invest in NDR and microsegmentation to detect and limit internal reconnaissance."
+}

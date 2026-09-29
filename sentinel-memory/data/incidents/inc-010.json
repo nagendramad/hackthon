@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-010",
+  "title": "Business Email Compromise against vendor payment",
+  "description": "An attacker spoofed a vendor email and redirected a $45,000 payment to a fraudulent account.",
+  "severity": "HIGH",
+  "attack_type": "BEC",
+  "asset": "email-system",
+  "user": "ap-controller",
+  "indicators": ["spoofed vendor domain", "urgent payment request", "bank detail change"],
+  "timestamp": "2026-09-20T13:05:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Email SPF/DKIM validation gaps allowed spoofed vendor messages.",
+  "investigation": "Reviewed email headers, payment approvals, and vendor communication history.",
+  "actions_taken": ["freeze payment", "contact bank", "update email filters", "vendor verification process"],
+  "runbook_used": "BEC Response Runbook",
+  "action_outcome": "Bank freeze limited loss; new verification process reduced repeat risk.",
+  "resolution": "Payment partially recovered, filters updated, and dual-approval required for payment changes.",
+  "post_mortem": "Spoofed email bypassed existing filters due to a look-alike domain.",
+  "lessons_learned": "Require out-of-band verification for payment details and tighten email authentication checks."
+}

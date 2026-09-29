@@ -1,0 +1,20 @@
+{
+  "incident_id": "INC-029",
+  "title": "Malicious insider exporting HR records",
+  "description": "An HR employee exported payroll records and shared them externally for financial gain.",
+  "severity": "HIGH",
+  "attack_type": "Insider Threat",
+  "asset": "hr-system",
+  "user": "hr-analyst",
+  "indicators": ["bulk export", "external email attachment", "DLP alert"],
+  "timestamp": "2026-09-02T08:30:00Z",
+  "status": "RESOLVED",
+  "root_cause": "Insufficient access controls and lack of behavior monitoring for sensitive HR data.",
+  "investigation": "Reviewed DLP logs, HR system exports, and email DLP events.",
+  "actions_taken": ["revoke access", "legal referral", "DLP tightening", "behavioral monitoring"],
+  "runbook_used": "Insider Threat Runbook",
+  "action_outcome": "Access revocation and DLP tightening stopped further data movement.",
+  "resolution": "Access controls tightened, behavior monitoring enabled, and legal action pursued.",
+  "post_mortem": "Insider threat detection was reactive rather than proactive.",
+  "lessons_learned": "Implement user behavior analytics and least-privilege access for sensitive systems."
+}
