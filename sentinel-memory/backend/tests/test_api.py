@@ -11,8 +11,8 @@ client = TestClient(app)
 
 
 def test_health() -> None:
-    with patch("backend.main.hindsight.health", new_callable=AsyncMock, return_value={"status": "ok"}):
-        response = client.get("/health")
+    with patch("backend.services.hindsight_service.HindsightService.health", new_callable=AsyncMock, return_value={"status": "ok"}):
+        response = client.get("/api/v1/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
 
@@ -35,7 +35,7 @@ def test_create_incident() -> None:
 
 
 def test_analyze_incident_scaffold() -> None:
-    with patch("backend.main.agent.analyze", new_callable=AsyncMock, return_value={
+    with patch("backend.api.agent.agent.analyze", new_callable=AsyncMock, return_value={
         "incident_id": "INC-001",
         "risk": "HIGH",
         "attack_type": "PowerShell",
@@ -71,8 +71,8 @@ def test_record_outcome_retains_lesson() -> None:
         "notes": "Attacker continued via valid service token.",
         "lesson": "Combine isolation with token revocation for service account compromises.",
     }
-    with patch("backend.main.incident_service.record_outcome_and_retain", new_callable=AsyncMock, return_value={"success": True}) as retain_mock:
-        with patch("backend.main.learning_agent.extract_lesson", new_callable=AsyncMock, return_value=outcome_payload["lesson"]) as lesson_mock:
+    with patch("backend.api.incidents.incident_service.record_outcome_and_retain", new_callable=AsyncMock, return_value={"success": True}) as retain_mock:
+        with patch("backend.api.incidents.learning_agent.extract_lesson", new_callable=AsyncMock, return_value=outcome_payload["lesson"]) as lesson_mock:
             response = client.post("/api/v1/incidents/INC-001/outcome", json=outcome_payload)
     assert response.status_code == 200
     data = response.json()
@@ -83,7 +83,7 @@ def test_record_outcome_retains_lesson() -> None:
 
 
 def test_evaluation_compare_memory_modes() -> None:
-    with patch("backend.main.agent.analyze", new_callable=AsyncMock, return_value={
+    with patch("backend.api.agent.agent.analyze", new_callable=AsyncMock, return_value={
         "incident_id": "INC-001",
         "risk": "HIGH",
         "attack_type": "PowerShell",
