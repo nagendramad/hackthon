@@ -1,0 +1,27 @@
+// Top-level build file
+buildscript {
+    ext {
+        compose_ui_version = '1.6.2'
+        kotlin_version = '2.0.0'
+        agp_version = '8.5.0'
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath "com.android.tools.build:gradle:$agp_version"
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}
