@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from typing import Any
-import os
 
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential
@@ -24,8 +23,9 @@ class HindsightService:
             "Content-Type": "application/json",
         }
 
-    def _url(self, path: str) -> str:
-        return f"{self.base_url}/{path.lstrip('/')}"
+    def _bank_url(self, *parts: str) -> str:
+        path = "/v1/default/banks/" + "/".join([self.bank_id, *parts])
+        return f"{self.base_url}{path}"
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=4))
     async def recall(
@@ -38,7 +38,7 @@ class HindsightService:
                 "context": context or {},
             }
             resp = await client.post(
-                self._url("/v1/memory/recall"),
+                self._bank_url("memories", "recall"),
                 json=payload,
                 headers=self.headers,
             )
@@ -47,15 +47,18 @@ class HindsightService:
         return resp.json().get("results", [])
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=4))
-    async def retain(self, memory: dict[str, Any]) -> dict[str, Any]:
+    async def retain(self, content: str, *, metadata: dict[str, Any] | None = None) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=15) as client:
             payload = {
-                "org_id": self.org_id,
-                "bank_id": self.bank_id,
-                "memory": memory,
+                "items": [
+                    {
+                        "content": content,
+                        "metadata": metadata or {},
+                    }
+                ]
             }
             resp = await client.post(
-                self._url("/v1/memory/retain"),
+                self._bank_url("memories"),
                 json=payload,
                 headers=self.headers,
             )
@@ -64,25 +67,21 @@ class HindsightService:
         return resp.json()
 
     @retry(stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=4))
-    async def reflect(self, memory_ids: list[str]) -> list[dict[str, Any]]:
-        async with httpx.AsyncClient(timeout=15) as client:
-            payload = {
-                "org_id": self.org_id,
-                "bank_id": self.bank_id,
-                "memory_ids": memory_ids,
-            }
+    async def reflect(self, query: str) -> dict[str, Any]:
+        async with httpx.AsyncClient(timeout=20) as client:
+            payload = {"query": query}
             resp = await client.post(
-                self._url("/v1/memory/reflect"),
+                self._bank_url("reflect"),
                 json=payload,
                 headers=self.headers,
             )
         if resp.status_code != 200:
             raise HindsightServiceError(f"Reflect failed: {resp.status_code} {resp.text}")
-        return resp.json().get("insights", [])
+        return resp.json()
 
     async def health(self) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=10) as client:
-            resp = await client.get(self._url("/health"), headers=self.headers)
+            resp = await client.get(f"{self.base_url}/health", headers=self.headers)
         if resp.status_code == 200:
             return {"status": "ok", "hindsight": resp.json()}
         return {"status": "degraded", "hindsight": {"status_code": resp.status_code}}

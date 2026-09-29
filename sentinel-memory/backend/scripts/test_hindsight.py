@@ -12,42 +12,45 @@ print("Loaded .env from:", env_path)
 print("API_KEY:", os.getenv("HINDSIGHT_API_KEY"))
 print("ORG_ID:", os.getenv("HINDSIGHT_ORG_ID"))
 print("BANK_ID:", os.getenv("HINDSIGHT_BANK_ID"))
+print("BASE_URL:", os.getenv("HINDSIGHT_BASE_URL"))
 
 from backend.services.hindsight_service import HindsightService
 
 
 async def main() -> None:
     service = HindsightService()
-    print("HINDSIGHT_BASE_URL:", service.base_url)
-    print("ORG:", service.org_id)
-    print("BANK:", service.bank_id)
 
+    print("\n--- HEALTH ---")
     health = await service.health()
-    print("HEALTH:", health)
+    print(health)
 
+    print("\n--- RETAIN ---")
     retain_result = await service.retain(
-        {
+        "Incident INC-001: An encoded PowerShell command was detected on workstation WS-104. "
+        "The affected account was a service account. Endpoint isolation was attempted but failed "
+        "because an active service token remained valid. Revoking the service token resolved the incident. "
+        "Lesson: for similar incidents, endpoint isolation alone may be insufficient.",
+        metadata={
             "incident_id": "INC-001",
-            "type": "lesson",
-            "content": "Endpoint isolation alone was insufficient for a compromised service account; token revocation was also required.",
-            "metadata": {
-                "action": "endpoint isolation",
-                "result": "failed",
-                "success": False,
-            },
-        }
+            "attack_type": "PowerShell",
+            "asset": "WS-104",
+            "user": "admin-service",
+        },
     )
-    print("RETAIN:", retain_result)
+    print(retain_result)
 
+    print("\n--- RECALL ---")
     recall_results = await service.recall(
-        "PowerShell compromised service account",
+        "Previous incidents involving PowerShell and compromised service accounts",
         top_k=5,
-        context={"incident_id": "INC-001"},
     )
-    print("RECALL:", recall_results)
+    print(recall_results)
 
-    reflect_insights = await service.reflect(["INC-001"])
-    print("REFLECT:", reflect_insights)
+    print("\n--- REFLECT ---")
+    reflect_result = await service.reflect(
+        "What should we learn from previous PowerShell incidents involving compromised service accounts?"
+    )
+    print(reflect_result)
 
 
 if __name__ == "__main__":

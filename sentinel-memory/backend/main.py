@@ -3,6 +3,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 from backend.config import settings
 from backend.models.agent import (
@@ -18,6 +19,15 @@ from backend.services.hindsight_service import HindsightService, HindsightServic
 from backend.services.incident_service import IncidentService
 from backend.services.llm_service import LLMService
 from backend.agents.incident_agent import IncidentAgent
+
+
+class RetainMemoryRequest(BaseModel):
+    content: str
+    metadata: dict[str, Any] = {}
+
+
+class ReflectMemoryRequest(BaseModel):
+    query: str
 
 
 app = FastAPI(title=settings.PROJECT_NAME, version=settings.VERSION)
@@ -102,18 +112,18 @@ async def record_outcome(incident_id: str, payload: OutcomeCreate) -> dict[str, 
 
 
 @app.post(f"{settings.API_V1_STR}/memory/retain")
-async def retain_memory(memory: dict[str, Any]) -> dict[str, Any]:
+async def retain_memory(payload: RetainMemoryRequest) -> dict[str, Any]:
     try:
-        result = await hindsight.retain(memory)
+        result = await hindsight.retain(payload.content, metadata=payload.metadata)
     except HindsightServiceError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return result
 
 
 @app.post(f"{settings.API_V1_STR}/memory/reflect")
-async def reflect_memory(memory_ids: list[str]) -> dict[str, Any]:
+async def reflect_memory(payload: ReflectMemoryRequest) -> dict[str, Any]:
     try:
-        insights = await hindsight.reflect(memory_ids)
+        result = await hindsight.reflect(payload.query)
     except HindsightServiceError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    return {"insights": insights}
+    return result

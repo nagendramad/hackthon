@@ -37,14 +37,12 @@ class IncidentService:
         if not lesson:
             return {}
 
-        memory = {
-            "incident_id": incident_id,
-            "type": "lesson",
-            "content": lesson,
-            "metadata": {
+        return await self.hindsight.retain(
+            content=lesson,
+            metadata={
+                "incident_id": incident_id,
                 "action": outcome.get("action"),
                 "result": outcome.get("result"),
                 "success": outcome.get("success"),
             },
-        }
-        return await self.hindsight.retain(memory)
+        )
