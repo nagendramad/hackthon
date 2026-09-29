@@ -71,11 +71,38 @@
 
             <section id="memory" class="tab-content">
                 <h2>Memory Explorer</h2>
+                <div class="memory-stats">
+                    <div class="memory-stat">
+                        <h4>Total Incidents</h4>
+                        <p id="memory-total-incidents">0</p>
+                    </div>
+                    <div class="memory-stat">
+                        <h4>Lessons Learned</h4>
+                        <p id="memory-lessons-count">0</p>
+                    </div>
+                    <div class="memory-stat">
+                        <h4>Successes</h4>
+                        <p id="memory-successes-count">0</p>
+                    </div>
+                    <div class="memory-stat">
+                        <h4>Failures</h4>
+                        <p id="memory-failures-count">0</p>
+                    </div>
+                </div>
                 <div class="memory-search">
                     <input type="text" id="memory-search-query" placeholder="Search memories...">
                     <button onclick="searchMemories()">Search</button>
                 </div>
-                <div id="memory-results"></div>
+                <div class="memory-tabs">
+                    <button class="memory-tab active" data-memory-tab="timeline">Timeline</button>
+                    <button class="memory-tab" data-memory-tab="lessons">Lessons</button>
+                    <button class="memory-tab" data-memory-tab="successes">Successes</button>
+                    <button class="memory-tab" data-memory-tab="failures">Failures</button>
+                </div>
+                <div id="memory-timeline" class="memory-panel active"></div>
+                <div id="memory-lessons" class="memory-panel"></div>
+                <div id="memory-successes" class="memory-panel"></div>
+                <div id="memory-failures" class="memory-panel"></div>
             </section>
 
             <section id="chat" class="tab-content">

@@ -2,6 +2,7 @@ const API_BASE = 'http://localhost:8000/api/v1';
 
 let currentIncidents = [];
 let currentMemories = [];
+let memoryData = null;
 
 function showTab(tabId) {
     document.querySelectorAll('.tab-content').forEach(tab => {
@@ -17,6 +18,23 @@ function showTab(tabId) {
 document.querySelectorAll('.tab-button').forEach(button => {
     button.addEventListener('click', () => {
         showTab(button.dataset.tab);
+    });
+});
+
+function showMemoryPanel(panelId) {
+    document.querySelectorAll('.memory-panel').forEach(panel => {
+        panel.classList.remove('active');
+    });
+    document.querySelectorAll('.memory-tab').forEach(btn => {
+        btn.classList.remove('active');
+    });
+    document.getElementById(panelId).classList.add('active');
+    document.querySelector(`[data-memory-tab="${panelId}"]`).classList.add('active');
+}
+
+document.querySelectorAll('.memory-tab').forEach(button => {
+    button.addEventListener('click', () => {
+        showMemoryPanel(button.dataset.memoryTab);
     });
 });
 
@@ -172,6 +190,66 @@ async function searchMemories() {
     }
 }
 
+async function loadMemoryVisualization() {
+    try {
+        const data = await apiCall('/memory/visualization');
+        memoryData = data;
+        
+        document.getElementById('memory-total-incidents').textContent = data.stats.total_incidents || 0;
+        document.getElementById('memory-lessons-count').textContent = data.stats.lessons_count || 0;
+        document.getElementById('memory-successes-count').textContent = data.stats.successes_count || 0;
+        document.getElementById('memory-failures-count').textContent = data.stats.failures_count || 0;
+        
+        const timelineEl = document.getElementById('memory-timeline');
+        if (timelineEl) {
+            timelineEl.innerHTML = (data.timeline || []).map(item => `
+                <div class="timeline-item">
+                    <div class="timeline-card">
+                        <strong>${item.title}</strong><br>
+                        <small>${item.date || 'No date'}</small><br>
+                        <span class="incident-severity severity-${(item.severity || '').toLowerCase()}">${item.severity || 'UNKNOWN'}</span>
+                        <span>${item.status || ''}</span>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        const lessonsEl = document.getElementById('memory-lessons');
+        if (lessonsEl) {
+            lessonsEl.innerHTML = (data.lessons || []).map(item => `
+                <div class="lesson-card">
+                    <strong>${item.incident_id}</strong> - ${item.attack_type || ''}<br>
+                    ${item.lesson}
+                </div>
+            `).join('');
+        }
+        
+        const successesEl = document.getElementById('memory-successes');
+        if (successesEl) {
+            successesEl.innerHTML = (data.successes || []).map(item => `
+                <div class="outcome-card success">
+                    <strong>${item.incident_id}</strong><br>
+                    Action: ${item.action || ''}<br>
+                    Outcome: ${item.outcome || ''}
+                </div>
+            `).join('');
+        }
+        
+        const failuresEl = document.getElementById('memory-failures');
+        if (failuresEl) {
+            failuresEl.innerHTML = (data.failures || []).map(item => `
+                <div class="outcome-card failure">
+                    <strong>${item.incident_id}</strong><br>
+                    Action: ${item.action || ''}<br>
+                    Outcome: ${item.outcome || ''}
+                </div>
+            `).join('');
+        }
+    } catch (error) {
+        console.error('Failed to load memory visualization:', error);
+    }
+}
+
 async function sendMessage() {
     const input = document.getElementById('chat-message');
     const message = input.value.trim();
@@ -208,4 +286,5 @@ document.getElementById('memory-search-query')?.addEventListener('keypress', (e)
 document.addEventListener('DOMContentLoaded', () => {
     loadDashboard();
     loadIncidents();
+    loadMemoryVisualization();
 });
