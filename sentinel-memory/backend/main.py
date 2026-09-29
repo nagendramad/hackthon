@@ -22,6 +22,6 @@ app.include_router(incidents.router, prefix=settings.API_V1_STR, tags=["incident
 app.include_router(agent.router, prefix=settings.API_V1_STR, tags=["agent"])
 app.include_router(memory.router, prefix=settings.API_V1_STR, tags=["memory"])
 
-frontend_path = Path(__file__).resolve().parent.parent.parent / "frontend"
+frontend_path = Path(__file__).resolve().parent.parent / "frontend"
 if frontend_path.exists():
     app.mount("/", StaticFiles(directory=str(frontend_path), html=True), name="frontend")

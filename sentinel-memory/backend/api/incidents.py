@@ -50,9 +50,28 @@ async def create_incident(payload: IncidentCreate) -> Incident:
     )
 
 
+@router.get("/incidents", response_model=list[Incident])
+async def list_incidents() -> list[dict[str, Any]]:
+    incidents = []
+    for path in sorted(INCIDENT_DIR.glob("inc-*.json")):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                incident = json.load(f)
+            incidents.append(incident)
+        except Exception:
+            continue
+    return incidents
+
+
 @router.get("/incidents/{incident_id}", response_model=Incident)
-async def get_incident(incident_id: str) -> Incident:
-    raise HTTPException(status_code=404, detail="Incident not found in scaffold")
+async def get_incident(incident_id: str) -> dict[str, Any]:
+    path = INCIDENT_DIR / f"{incident_id.lower()}.json"
+    if not path.exists():
+        path = INCIDENT_DIR / f"{incident_id}.json"
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Incident not found")
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
 
 
 @router.get("/incidents/{incident_id}/memory", response_model=MemoryRetrievalResponse)
