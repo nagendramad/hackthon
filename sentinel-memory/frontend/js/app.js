@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:8000/api/v1';
+const API_BASE = '/api/v1';
 
 let currentIncidents = [];
 let currentMemories = [];
@@ -77,10 +77,10 @@ async function loadDashboard() {
         
         const recentList = document.getElementById('recent-incidents-list');
         recentList.innerHTML = incidents.slice(0, 5).map(incident => `
-            <div class="incident-card ${incident.severity.toLowerCase()}">
+            <div class="incident-card ${(incident.severity || '').toLowerCase()}">
                 <div class="incident-header">
                     <div class="incident-title">${incident.title}</div>
-                    <span class="incident-severity severity-${incident.severity.toLowerCase()}">${incident.severity}</span>
+                    <span class="incident-severity severity-${(incident.severity || '').toLowerCase()}">${incident.severity || 'UNKNOWN'}</span>
                 </div>
                 <div class="incident-meta">
                     ${incident.asset && `Asset: ${incident.asset}`} | 
@@ -124,20 +124,20 @@ async function loadIncidents() {
         currentIncidents = incidents;
         const list = document.getElementById('incidents-list');
         list.innerHTML = incidents.map(incident => `
-            <div class="incident-card ${incident.severity.toLowerCase()}">
+            <div class="incident-card ${(incident.severity || '').toLowerCase()}">
                 <div class="incident-header">
                     <div class="incident-title">${incident.title}</div>
-                    <span class="incident-severity severity-${incident.severity.toLowerCase()}">${incident.severity}</span>
+                    <span class="incident-severity severity-${(incident.severity || '').toLowerCase()}">${incident.severity || 'UNKNOWN'}</span>
                 </div>
                 <div class="incident-meta">
-                    ID: ${incident.id} | 
+                    ID: ${incident.incident_id || incident.id} | 
                     ${incident.asset && `Asset: ${incident.asset}`} | 
                     ${incident.user && `User: ${incident.user}`}
                 </div>
                 <div class="incident-description">${incident.description}</div>
                 <div class="incident-actions">
-                    <button onclick="analyzeIncident('${incident.id}')">Analyze</button>
-                    <button onclick="viewMemory('${incident.id}')">View Memory</button>
+                    <button onclick="analyzeIncident('${incident.incident_id || incident.id}')">Analyze</button>
+                    <button onclick="viewMemory('${incident.incident_id || incident.id}')">View Memory</button>
                 </div>
             </div>
         `).join('');
