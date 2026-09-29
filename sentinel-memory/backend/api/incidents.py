@@ -1,6 +1,8 @@
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
+import json
 from fastapi import APIRouter, HTTPException
 
 from backend.models.incident import Incident, IncidentCreate
@@ -15,6 +17,21 @@ router = APIRouter()
 hindsight = HindsightService()
 incident_service = IncidentService(hindsight)
 learning_agent = LearningAgent(incident_service, None)
+
+INCIDENT_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "incidents"
+
+
+def _load_incident_text(path: Path) -> str:
+    with open(path, "r", encoding="utf-8") as f:
+        incident = json.load(f)
+    return (
+        f"Incident {incident.get('incident_id')}: {incident.get('title')}. "
+        f"Attack type: {incident.get('attack_type')}. "
+        f"Asset: {incident.get('asset')}. User: {incident.get('user')}. "
+        f"Severity: {incident.get('severity')}. "
+        f"Description: {incident.get('description')} "
+        f"Lesson: {incident.get('lessons_learned')}"
+    )
 
 
 @router.post("/incidents", response_model=Incident)
@@ -67,3 +84,17 @@ async def record_outcome(incident_id: str, payload: OutcomeCreate) -> dict[str, 
         "retained_memory": retained,
         "lesson": lesson,
     }
+
+
+@router.post("/data/load")
+async def load_incident_dataset() -> dict[str, Any]:
+    results = []
+    for path in sorted(INCIDENT_DIR.glob("inc-*.json")):
+        try:
+            content = _load_incident_text(path)
+            result = await hindsight.retain(content)
+            results.append({"file": path.name, "status": "ok", "result": result})
+        except Exception as exc:
+            results.append({"file": path.name, "status": "error", "error": str(exc)})
+    return {"loaded": len(results), "results": results}
+
