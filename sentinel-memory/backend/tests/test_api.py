@@ -42,7 +42,15 @@ def test_analyze_incident_scaffold() -> None:
         "entities": ["WS-104", "admin-service"],
         "indicators": ["encoded PowerShell"],
         "similar_incidents": [],
-        "recommendations": [],
+        "recommendations": [
+            {
+                "action": "Review historical memory and validate recommendations",
+                "priority": 2,
+                "reason": "Memory found but LLM wiring is incomplete.",
+                "historical_evidence": [],
+                "confidence": 0.5,
+            }
+        ],
         "reasoning": "Scaffold reasoning.",
         "timestamp": "2026-01-01T00:00:00Z",
     }):
@@ -51,3 +59,24 @@ def test_analyze_incident_scaffold() -> None:
     data = response.json()
     assert data["incident_id"] == "INC-001"
     assert "recommendations" in data
+    assert len(data["recommendations"]) == 1
+    assert data["recommendations"][0]["action"] == "Review historical memory and validate recommendations"
+
+
+def test_record_outcome_retains_lesson() -> None:
+    outcome_payload = {
+        "action": "endpoint isolation",
+        "result": "failed",
+        "success": False,
+        "notes": "Attacker continued via valid service token.",
+        "lesson": "Combine isolation with token revocation for service account compromises.",
+    }
+    with patch("backend.main.incident_service.record_outcome_and_retain", new_callable=AsyncMock, return_value={"success": True}) as retain_mock:
+        with patch("backend.main.learning_agent.extract_lesson", new_callable=AsyncMock, return_value=outcome_payload["lesson"]) as lesson_mock:
+            response = client.post("/api/v1/incidents/INC-001/outcome", json=outcome_payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["incident_id"] == "INC-001"
+    assert data["lesson"] == outcome_payload["lesson"]
+    retain_mock.assert_awaited_once()
+    lesson_mock.assert_awaited_once()

@@ -19,6 +19,7 @@ from backend.services.hindsight_service import HindsightService, HindsightServic
 from backend.services.incident_service import IncidentService
 from backend.services.llm_service import LLMService
 from backend.agents.incident_agent import IncidentAgent
+from backend.agents.reasoning_agent import LearningAgent, ReasoningAgent
 
 
 class RetainMemoryRequest(BaseModel):
@@ -44,6 +45,8 @@ hindsight = HindsightService()
 incident_service = IncidentService(hindsight)
 llm_service = LLMService()
 agent = IncidentAgent(incident_service, llm_service)
+reasoning_agent = ReasoningAgent(incident_service, llm_service)
+learning_agent = LearningAgent(incident_service, llm_service)
 
 
 @app.get("/health")
@@ -108,7 +111,12 @@ async def record_outcome(incident_id: str, payload: OutcomeCreate) -> dict[str, 
         incident_id=incident_id,
         outcome=payload.model_dump(),
     )
-    return {"incident_id": incident_id, "retained_memory": retained}
+    lesson = await learning_agent.extract_lesson(incident_id, payload.model_dump())
+    return {
+        "incident_id": incident_id,
+        "retained_memory": retained,
+        "lesson": lesson,
+    }
 
 
 @app.post(f"{settings.API_V1_STR}/memory/retain")

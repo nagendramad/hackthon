@@ -12,7 +12,7 @@ class OutcomeBase(BaseModel):
 
 
 class OutcomeCreate(OutcomeBase):
-    incident_id: str
+    pass
 
 
 class Outcome(OutcomeBase):
