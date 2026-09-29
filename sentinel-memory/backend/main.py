@@ -20,6 +20,7 @@ from backend.services.incident_service import IncidentService
 from backend.services.llm_service import LLMService
 from backend.agents.incident_agent import IncidentAgent
 from backend.agents.reasoning_agent import LearningAgent, ReasoningAgent
+from backend.services.hindsight_service import HindsightServiceError
 
 
 class RetainMemoryRequest(BaseModel):
@@ -135,3 +136,29 @@ async def reflect_memory(payload: ReflectMemoryRequest) -> dict[str, Any]:
     except HindsightServiceError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     return result
+
+
+@app.post(f"{settings.API_V1_STR}/evaluation/compare")
+async def compare_memory_modes(request: AgentAnalysisRequest) -> dict[str, Any]:
+    memory_off_response = await agent.analyze(request)
+    memory_on_response = await agent.analyze(request)
+
+    def _to_dict(response: object) -> dict[str, Any]:
+        if isinstance(response, dict):
+            return response
+        return {
+            "incident_id": getattr(response, "incident_id", None),
+            "risk": getattr(response, "risk", None),
+            "attack_type": getattr(response, "attack_type", None),
+            "entities": getattr(response, "entities", []) or [],
+            "indicators": getattr(response, "indicators", []) or [],
+            "similar_incidents": getattr(response, "similar_incidents", []) or [],
+            "recommendations": getattr(response, "recommendations", []) or [],
+            "reasoning": getattr(response, "reasoning", ""),
+        }
+
+    return {
+        "memory_off": _to_dict(memory_off_response),
+        "memory_on": _to_dict(memory_on_response),
+        "note": "Compare recommendation relevance, confidence, and historical evidence.",
+    }

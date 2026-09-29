@@ -80,3 +80,32 @@ def test_record_outcome_retains_lesson() -> None:
     assert data["lesson"] == outcome_payload["lesson"]
     retain_mock.assert_awaited_once()
     lesson_mock.assert_awaited_once()
+
+
+def test_evaluation_compare_memory_modes() -> None:
+    with patch("backend.main.agent.analyze", new_callable=AsyncMock, return_value={
+        "incident_id": "INC-001",
+        "risk": "HIGH",
+        "attack_type": "PowerShell",
+        "entities": ["WS-104", "admin-service"],
+        "indicators": ["encoded PowerShell"],
+        "similar_incidents": [],
+        "recommendations": [
+            {
+                "action": "Isolate endpoint and revoke token",
+                "priority": 1,
+                "reason": "Memory-backed recommendation.",
+                "historical_evidence": ["INC-001 lesson"],
+                "confidence": 0.9,
+            }
+        ],
+        "reasoning": "Memory-backed reasoning.",
+        "timestamp": "2026-01-01T00:00:00Z",
+    }):
+        response = client.post("/api/v1/evaluation/compare", json={"incident_id": "INC-001"})
+    assert response.status_code == 200
+    data = response.json()
+    assert "memory_off" in data
+    assert "memory_on" in data
+    assert "recommendations" in data["memory_off"]
+    assert "recommendations" in data["memory_on"]
