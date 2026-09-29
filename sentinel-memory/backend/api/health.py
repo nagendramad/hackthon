@@ -9,5 +9,9 @@ router = APIRouter()
 
 @router.get("/health")
 async def health() -> dict[str, Any]:
-    hindsight = HindsightService()
-    return await hindsight.health()
+    try:
+        hindsight = HindsightService()
+        hindsight_status = await hindsight.health()
+        return {"status": "ok", "hindsight": hindsight_status}
+    except Exception as exc:
+        return {"status": "degraded", "hindsight": {"error": str(exc)}}
