@@ -1,0 +1,127 @@
+export function TableSkeleton({ rows = 5, columns = 7 }) {
+  return (
+    <tbody>
+      {Array.from({ length: rows }).map((_, rowIndex) => (
+        <tr key={rowIndex} className="animate-pulse">
+          {Array.from({ length: columns }).map((_, colIndex) => (
+            <td key={colIndex} className="px-4 py-3">
+              <div className="h-4 bg-secondary-200 rounded w-full max-w-xs" />
+            </td>
+          ))}
+        </tr>
+      ))}
+    </tbody>
+  )
+}
+
+export function CardSkeleton({ count = 3 }) {
+  return (
+    <div className="space-y-4">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="card p-6 animate-pulse">
+          <div className="flex items-center justify-between">
+            <div>
+              <div className="h-4 bg-secondary-200 rounded w-3/4 mb-2" />
+              <div className="h-8 bg-secondary-200 rounded w-1/2" />
+            </div>
+            <div className="h-12 w-12 bg-secondary-200 rounded-xl" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function StatCardSkeleton() {
+  return (
+    <div className="card p-5 animate-pulse">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="h-4 bg-secondary-200 rounded w-3/4 mb-2" />
+          <div className="h-8 bg-secondary-200 rounded w-1/4" />
+        </div>
+        <div className="h-12 w-12 bg-secondary-200 rounded-xl" />
+      </div>
+    </div>
+  )
+}
+
+export function ChartSkeleton({ height = 288 }) {
+  return (
+    <div className="card p-6 animate-pulse" style={{ height }}>
+      <div className="h-6 bg-secondary-200 rounded w-1/4 mb-4" />
+      <div className="h-full bg-secondary-200 rounded" />
+    </div>
+  )
+}
+
+export function FormFieldSkeleton({ label = true }) {
+  return (
+    <div className="space-y-2 animate-pulse">
+      {label && <div className="h-4 bg-secondary-200 rounded w-1/3" />}
+      <div className="h-10 bg-secondary-200 rounded" />
+    </div>
+  )
+}
+
+export function ListSkeleton({ count = 5 }) {
+  return (
+    <div className="space-y-3">
+      {Array.from({ length: count }).map((_, i) => (
+        <div key={i} className="p-4 bg-secondary-50 rounded-lg animate-pulse">
+          <div className="flex items-center justify-between">
+            <div className="flex-1">
+              <div className="h-4 bg-secondary-200 rounded w-3/4 mb-2" />
+              <div className="h-3 bg-secondary-200 rounded w-1/2" />
+            </div>
+            <div className="h-6 bg-secondary-200 rounded w-20" />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function ModalSkeleton() {
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-pulse">
+      <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh]">
+        <div className="p-6 border-b border-secondary-200">
+          <div className="h-6 bg-secondary-200 rounded w-1/3" />
+        </div>
+        <div className="p-6 space-y-4">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <FormFieldSkeleton key={i} />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function DashboardSkeleton() {
+  return (
+    <div className="space-y-6 animate-pulse">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="h-8 bg-secondary-200 rounded w-48 mb-2" />
+          <div className="h-4 bg-secondary-200 rounded w-64" />
+        </div>
+        <div className="h-10 bg-secondary-200 rounded w-32" />
+      </div>
+      
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <StatCardSkeleton key={i} />
+        ))}
+      </div>
+      
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <ChartSkeleton />
+        <ChartSkeleton />
+        <ChartSkeleton />
+        <ChartSkeleton />
+      </div>
+    </div>
+  )
+}
