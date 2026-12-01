@@ -83,11 +83,11 @@ export default function Handovers() {
         store_id: user.store_id,
         department_id: formData.department_id ? Number(formData.department_id) : null,
         incoming_employee_id: formData.incoming_employee_id ? Number(formData.incoming_employee_id) : null,
-        pending_items: {
-          pending: formData.pending_items.split('\n').map(item => item.trim()).filter(Boolean),
-          resolved: formData.resolved_items.split('\n').map(item => item.trim()).filter(Boolean),
-          watch_next_shift: formData.watch_items.split('\n').map(item => item.trim()).filter(Boolean),
-        },
+        pending_items: [
+          ...formData.pending_items.split('\n').map(item => ({ text: item.trim(), status: 'pending' })),
+          ...formData.resolved_items.split('\n').map(item => ({ text: item.trim(), status: 'resolved' })),
+          ...formData.watch_items.split('\n').map(item => ({ text: item.trim(), status: 'watch' })),
+        ].filter(item => item.text).map((item, index) => ({ ...item, id: `${Date.now()}-${index}`, assigned_to: null })),
       }
       const res = await api.post('/handovers', data)
       toast.success('Handover created')
@@ -318,6 +318,10 @@ function HandoverCounts({ items }) {
     try { groups = JSON.parse(groups) } catch { groups = [] }
   }
   const count = key => {
+    if (Array.isArray(groups) && groups.some(item => typeof item === 'object')) {
+      const status = key === 'watch_next_shift' ? 'watch' : key
+      return groups.filter(item => item.status === status).length
+    }
     if (Array.isArray(groups)) return key === 'pending' ? groups.length : 0
     if (key === 'pending') return groups?.pending?.length || groups?.pending_tasks?.length || 0
     if (key === 'resolved') return groups?.resolved?.length || groups?.resolved_items?.length || 0

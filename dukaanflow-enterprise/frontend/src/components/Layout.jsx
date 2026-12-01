@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useNavigate } from 'react-router-dom'
+﻿import { Outlet, NavLink, Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { 
   LayoutDashboard, 
@@ -16,7 +16,8 @@ import {
   Bell,
   Mic,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import api from '../services/api'
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, roles: ['admin', 'manager', 'supervisor', 'employee'] },
@@ -35,6 +36,24 @@ export default function Layout() {
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [notifications, setNotifications] = useState([])
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+
+  useEffect(() => {
+    if (!user) return undefined
+    let active = true
+    const loadNotifications = async () => {
+      try {
+        const response = await api.get('/notifications?limit=12')
+        if (active) setNotifications(response.data)
+      } catch {
+        // The app remains usable if notification loading is temporarily unavailable.
+      }
+    }
+    loadNotifications()
+    const interval = window.setInterval(loadNotifications, 60000)
+    return () => { active = false; window.clearInterval(interval) }
+  }, [user?.id])
 
   const filteredNav = navigation.filter(item => item.roles.includes(user?.role?.role_name))
 
@@ -42,6 +61,20 @@ export default function Layout() {
     logout()
     navigate('/login')
   }
+
+  const markNotificationRead = async notificationId => {
+    try {
+      const response = await api.patch(`/notifications/${notificationId}/read`)
+      setNotifications(current => current.map(item => item.id === notificationId ? response.data : item))
+    } catch {
+      // Keep the dropdown open so the user can retry after a connection issue.
+    }
+  }
+
+  const notificationHref = notification => notification.entity_type === 'urgent_report'
+    ? `/reports/${notification.entity_id}`
+    : `/tasks/${notification.entity_id}`
+  const unreadCount = notifications.filter(item => !item.read_at).length
 
   return (
     <div className="min-h-screen bg-secondary-50">
@@ -143,10 +176,20 @@ export default function Layout() {
               </button>
 
               {/* Notifications */}
-              <button className="relative p-2 rounded-lg hover:bg-secondary-100 transition-colors">
-                <Bell className="w-5 h-5 text-secondary-600" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
-              </button>
+              <div className="relative">
+                <button aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(open => !open)} className="relative rounded-lg p-2 transition-colors hover:bg-secondary-100">
+                  <Bell className="h-5 w-5 text-secondary-600" />
+                  {unreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+                </button>
+                {notificationsOpen && <section className="absolute right-0 top-full z-50 mt-2 w-80 overflow-hidden rounded-xl border border-secondary-200 bg-white shadow-xl sm:w-96">
+                  <div className="flex items-center justify-between border-b border-secondary-200 px-4 py-3"><div><h2 className="font-semibold text-secondary-900">Notifications</h2><p className="text-xs text-secondary-500">Urgent reports and task updates</p></div><button onClick={() => setNotificationsOpen(false)} className="text-xs font-medium text-primary-700">Close</button></div>
+                  <div className="max-h-96 overflow-y-auto">
+                    {notifications.length ? notifications.map(notification => <Link key={notification.id} to={notificationHref(notification)} onClick={() => { if (!notification.read_at) markNotificationRead(notification.id); setNotificationsOpen(false) }} className={`block border-b border-secondary-100 px-4 py-3 hover:bg-secondary-50 ${notification.read_at ? '' : 'bg-primary-50/60'}`}>
+                      <div className="flex items-start gap-3"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.read_at ? 'bg-secondary-300' : 'bg-primary-600'}`} /><div className="min-w-0"><p className="text-sm font-semibold text-secondary-900">{notification.title}</p><p className="mt-1 line-clamp-2 text-sm text-secondary-600">{notification.message}</p><p className="mt-1 text-xs text-secondary-400">{new Date(notification.created_at).toLocaleString()}</p></div></div>
+                    </Link>) : <div className="px-4 py-10 text-center"><Bell className="mx-auto mb-2 h-8 w-8 text-secondary-300" /><p className="text-sm font-medium text-secondary-800">You're all caught up</p><p className="mt-1 text-xs text-secondary-500">New urgent reports and overdue tasks will appear here.</p></div>}
+                  </div>
+                </section>}
+              </div>
             </div>
           </div>
         </header>

@@ -36,7 +36,9 @@ def get_analytics_summary(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("supervisor", "manager", "admin")),
 ):
-    start_date = datetime.utcnow() - timedelta(days=days)
+    now = datetime.utcnow()
+    start_date = now - timedelta(days=days)
+    previous_start = start_date - timedelta(days=days)
     store_filter = OperationalReport.store_id == current_user.store_id
     
     # Dashboard stats
@@ -125,6 +127,86 @@ def get_analytics_summary(
             count=count,
         ))
     report_trends.reverse()
+
+    report_type_counts = db.query(
+        OperationalReport.report_type,
+        func.count(OperationalReport.id),
+    ).filter(
+        store_filter,
+    ).group_by(OperationalReport.report_type).all()
+    report_type_distribution = [
+        {"report_type": report_type.value, "count": count}
+        for report_type, count in report_type_counts
+    ]
+
+    all_resolved = db.query(OperationalReport).filter(
+        store_filter,
+        OperationalReport.status == ReportStatus.RESOLVED,
+        OperationalReport.created_at >= start_date,
+        OperationalReport.updated_at.isnot(None),
+    ).all()
+    avg_resolution_time = {
+        "avg_hours": round(sum((report.updated_at - report.created_at).total_seconds() / 3600 for report in all_resolved) / len(all_resolved), 2) if all_resolved else 0,
+        "count": len(all_resolved),
+    }
+
+    period_tasks = db.query(Task).join(OperationalReport).filter(
+        OperationalReport.store_id == current_user.store_id,
+        Task.created_at >= start_date,
+    )
+    period_task_count = period_tasks.count()
+    period_completed_tasks = period_tasks.filter(Task.status == TaskStatus.COMPLETED).count()
+    task_completion_rate = {
+        "total_tasks": period_task_count,
+        "completed_tasks": period_completed_tasks,
+        "completion_rate": round(period_completed_tasks / period_task_count * 100, 2) if period_task_count else 0,
+    }
+
+    department_resolution_times = []
+    for dept in departments:
+        resolved = db.query(OperationalReport.created_at, OperationalReport.updated_at).filter(
+            OperationalReport.store_id == current_user.store_id,
+            OperationalReport.department_id == dept.id,
+            OperationalReport.status == ReportStatus.RESOLVED,
+            OperationalReport.created_at >= start_date,
+            OperationalReport.updated_at.isnot(None),
+        ).all()
+        avg_hours = sum((updated_at - created_at).total_seconds() / 3600 for created_at, updated_at in resolved) / len(resolved) if resolved else 0
+        department_resolution_times.append({
+            "department_id": dept.id,
+            "department_name": dept.department_name,
+            "avg_hours": round(avg_hours, 2),
+            "resolved_reports": len(resolved),
+        })
+
+    current_counts = dict(db.query(
+        OperationalReport.report_type,
+        func.count(OperationalReport.id),
+    ).filter(
+        store_filter,
+        OperationalReport.created_at >= start_date,
+        OperationalReport.created_at < now,
+    ).group_by(OperationalReport.report_type).all())
+    previous_counts = dict(db.query(
+        OperationalReport.report_type,
+        func.count(OperationalReport.id),
+    ).filter(
+        store_filter,
+        OperationalReport.created_at >= previous_start,
+        OperationalReport.created_at < start_date,
+    ).group_by(OperationalReport.report_type).all())
+    recurring_issue_trends = []
+    for report_type in ReportType:
+        current_count = current_counts.get(report_type, 0)
+        previous_count = previous_counts.get(report_type, 0)
+        change_percent = round((current_count - previous_count) / previous_count * 100, 1) if previous_count else (100.0 if current_count else 0.0)
+        recurring_issue_trends.append({
+            "report_type": report_type,
+            "current_count": current_count,
+            "previous_count": previous_count,
+            "change_percent": change_percent,
+        })
+    recurring_issue_trends.sort(key=lambda row: row["current_count"], reverse=True)
     
     # Priority distribution
     priority_distribution = []
@@ -143,6 +225,11 @@ def get_analytics_summary(
         department_summaries=department_summaries,
         report_trends=report_trends,
         priority_distribution=priority_distribution,
+        report_type_distribution=report_type_distribution,
+        avg_resolution_time=avg_resolution_time,
+        task_completion_rate=task_completion_rate,
+        department_resolution_times=department_resolution_times,
+        recurring_issue_trends=recurring_issue_trends,
     )
 
 

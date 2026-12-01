@@ -114,7 +114,7 @@ export default function Analytics() {
           <h2 className="text-lg font-semibold text-secondary-900 mb-4">Reports Trend</h2>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={analytics?.report_trends?.slice().reverse() || []}>
+              <LineChart data={analytics?.report_trends || []}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="date" tickFormatter={date => new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} stroke="#94a3b8" fontSize={12} />
                 <YAxis stroke="#94a3b8" fontSize={12} />
@@ -179,6 +179,45 @@ export default function Analytics() {
                 <Bar dataKey="pending_reports" fill="#f59e0b" name="Pending" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Department Resolution Time */}
+        <div className="card p-6">
+          <h2 className="text-lg font-semibold text-secondary-900 mb-1">Resolution time by department</h2>
+          <p className="mb-4 text-sm text-secondary-500">Average hours to resolve reports in this period.</p>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analytics?.department_resolution_times || []} layout="vertical" margin={{ left: 12, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis type="number" unit=" hrs" stroke="#94a3b8" fontSize={12} />
+                <YAxis type="category" dataKey="department_name" width={120} stroke="#94a3b8" fontSize={12} />
+                <Tooltip contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px' }} formatter={(value, name, item) => [`${value} hrs · ${item.payload.resolved_reports} reports`, name]} />
+                <Bar dataKey="avg_hours" fill="#8b5cf6" name="Average resolution" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        {/* Recurring Issue Trends */}
+        <div className="card p-6">
+          <h2 className="text-lg font-semibold text-secondary-900 mb-1">Recurring issue trends</h2>
+          <p className="mb-4 text-sm text-secondary-500">Compare this period with the previous period of equal length.</p>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={analytics?.recurring_issue_trends || []} margin={{ left: 0, right: 12 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="report_type" tickFormatter={value => value.replaceAll('_', ' ')} interval={0} angle={-18} textAnchor="end" height={64} stroke="#94a3b8" fontSize={10} />
+                <YAxis allowDecimals={false} stroke="#94a3b8" fontSize={12} />
+                <Tooltip contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px' }} labelFormatter={value => value.replaceAll('_', ' ')} formatter={(value, name) => [value, name]} />
+                <Legend />
+                <Bar dataKey="current_count" fill="#0ea5e9" name="This period" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="previous_count" fill="#cbd5e1" name="Previous period" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex flex-wrap gap-2 border-t border-secondary-100 pt-3">
+            {(analytics?.recurring_issue_trends || []).filter(issue => issue.current_count > 0 || issue.previous_count > 0).slice(0, 4).map(issue => <span key={issue.report_type} className="badge bg-secondary-100 text-secondary-700">{issue.report_type.replaceAll('_', ' ')}: {issue.change_percent > 0 ? '+' : ''}{issue.change_percent}%</span>)}
           </div>
         </div>
 

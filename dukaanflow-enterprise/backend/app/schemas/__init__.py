@@ -1,4 +1,4 @@
-from typing import Optional, List, Any, Dict, Union
+from typing import Optional, List, Any, Dict, Union, Literal
 from datetime import datetime
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from decimal import Decimal
@@ -341,6 +341,10 @@ class TaskUpdate(BaseModel):
     priority: Optional[TaskPriority] = None
 
 
+class TaskAssignmentRequest(BaseModel):
+    assigned_to: Optional[int] = None
+
+
 class TaskAssigneeSummary(BaseModel):
     id: int
     name: str
@@ -354,6 +358,7 @@ class TaskReportSummary(BaseModel):
     id: int
     report_type: ReportType
     description: Optional[str] = None
+    department_id: Optional[int] = None
 
     class Config:
         from_attributes = True
@@ -379,7 +384,7 @@ class ShiftHandoverBase(BaseModel):
     department_id: Optional[int] = None
     shift_name: str
     handover_summary: Optional[str] = None
-    pending_items: Optional[Union[List[str], Dict[str, List[str]]]] = None
+    pending_items: Optional[Any] = None
 
 
 class ShiftHandoverCreate(ShiftHandoverBase):
@@ -403,6 +408,13 @@ class HandoverDepartmentSummary(BaseModel):
         from_attributes = True
 
 
+class HandoverFollowUp(BaseModel):
+    id: str
+    text: str
+    status: Literal['pending', 'resolved', 'watch'] = 'pending'
+    assigned_to: Optional[int] = None
+
+
 class ShiftHandoverResponse(ShiftHandoverBase):
     id: int
     outgoing_employee_id: int
@@ -411,6 +423,7 @@ class ShiftHandoverResponse(ShiftHandoverBase):
     department: Optional[HandoverDepartmentSummary] = None
     outgoing_employee: Optional[HandoverPersonSummary] = None
     incoming_employee: Optional[HandoverPersonSummary] = None
+    pending_items: Optional[List[HandoverFollowUp]] = None
 
     @field_validator("pending_items", mode="before")
     @classmethod
@@ -418,10 +431,31 @@ class ShiftHandoverResponse(ShiftHandoverBase):
         if isinstance(value, str):
             import json
             try:
-                return json.loads(value)
+                decoded = json.loads(value)
             except json.JSONDecodeError:
-                return [value] if value else []
-        return value
+                decoded = [value] if value else []
+        else:
+            decoded = value
+        if decoded is None:
+            return []
+        if isinstance(decoded, list):
+            return [
+                {"id": str(index + 1), "text": item, "status": "pending", "assigned_to": None}
+                if isinstance(item, str) else item
+                for index, item in enumerate(decoded)
+            ]
+        if isinstance(decoded, dict):
+            groups = [
+                ("pending", decoded.get("pending", decoded.get("pending_tasks", []))),
+                ("resolved", decoded.get("resolved", decoded.get("resolved_items", []))),
+                ("watch", decoded.get("watch_next_shift", decoded.get("unresolved_issues", []) + decoded.get("expected_deliveries", []) + decoded.get("notes", []))),
+            ]
+            return [
+                {"id": f"legacy-{status}-{index + 1}", "text": text, "status": status, "assigned_to": None}
+                for status, items in groups
+                for index, text in enumerate(items)
+            ]
+        return []
 
     class Config:
         from_attributes = True
@@ -485,11 +519,48 @@ class PriorityDistribution(BaseModel):
     count: int
 
 
+class DepartmentResolutionTime(BaseModel):
+    department_id: int
+    department_name: str
+    avg_hours: float
+    resolved_reports: int
+
+
+class RecurringIssueTrend(BaseModel):
+    report_type: ReportType
+    current_count: int
+    previous_count: int
+    change_percent: float
+
+
 class AnalyticsSummary(BaseModel):
     dashboard_stats: DashboardStats
     department_summaries: List[DepartmentSummary]
     report_trends: List[ReportTrend]
     priority_distribution: List[PriorityDistribution]
+    report_type_distribution: List[Dict[str, Any]] = Field(default_factory=list)
+    avg_resolution_time: Dict[str, Any] = Field(default_factory=dict)
+    task_completion_rate: Dict[str, Any] = Field(default_factory=dict)
+    department_resolution_times: List[DepartmentResolutionTime] = Field(default_factory=list)
+    recurring_issue_trends: List[RecurringIssueTrend] = Field(default_factory=list)
+
+
+class NotificationResponse(BaseModel):
+    id: int
+    title: str
+    message: str
+    entity_type: str
+    entity_id: int
+    read_at: Optional[datetime] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class HandoverItemUpdate(BaseModel):
+    status: Optional[Literal['pending', 'resolved', 'watch']] = None
+    assigned_to: Optional[int] = None
 
 
 # Audit schemas

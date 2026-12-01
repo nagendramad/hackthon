@@ -121,6 +121,52 @@ docker-compose up -d
 docker-compose logs mysql
 ```
 
+## Production Deployment
+
+The production Compose stack builds a FastAPI image and a static Nginx frontend, runs MySQL, applies Alembic migrations before starting the API, and serves the app on port 80. Put TLS in front of the frontend with your hosting provider or a reverse proxy.
+
+1. Install Docker Engine and Docker Compose v2 on the deployment host.
+2. Copy `.env.production.example` to `.env` and replace every placeholder. Set `CORS_ORIGINS` to the exact public site origin. `DATABASE_URL` must use the same app username, password, and database as the MySQL variables. URL-encode reserved characters in the URL password.
+3. Generate a unique application signing key and strong MySQL passwords. For example, use `python -c "import secrets; print(secrets.token_urlsafe(48))"` for `SECRET_KEY`.
+4. Start the stack from the repository root:
+
+   ```bash
+   docker compose up --build -d
+   docker compose ps
+   docker compose logs -f backend
+   ```
+
+5. Create the first administrator interactively. The password is prompted and is not stored in the image or source:
+
+   ```bash
+   docker compose exec backend python scripts/create_admin.py
+   ```
+
+6. Visit the configured `HTTP_PORT`, then create the store’s departments and staff accounts from the admin UI. Add an HTTPS reverse proxy and set `CORS_ORIGINS` to the HTTPS origin before exposing the site publicly.
+
+### Database Migrations
+
+Alembic’s baseline migration creates the current schema, including notification storage. Compose runs `alembic upgrade head` before launching the backend. For local development, initialize an empty database with:
+
+```bash
+cd backend
+alembic upgrade head
+```
+
+After changing a model, create and review a migration before deploying it:
+
+```bash
+cd backend
+alembic revision --autogenerate -m "describe the schema change"
+alembic upgrade head
+```
+
+Keep migration files under `backend/migrations/versions` in source control. Back up production data before applying schema changes. `backend/scripts/init_db.py` seeds public demo accounts and sample records for local demos; do not run it against production.
+
+### Production Configuration
+
+Production startup requires `ENVIRONMENT=production`, `DEBUG=false`, a unique `SECRET_KEY` with at least 32 characters, an explicit non-wildcard `CORS_ORIGINS` list, and a server database URL. The API refuses to start in production with the development SQLite fallback or placeholder signing key. Keep `.env` outside version control and rotate credentials through the deployment secret store.
+
 ## Demo Credentials
 
 After running `init_db.py`:
@@ -166,11 +212,17 @@ After running `init_db.py`:
 - `GET /api/v1/tasks` - List tasks
 - `GET /api/v1/tasks/my-tasks` - Current user's tasks
 - `PATCH /api/v1/tasks/{id}` - Update task status
+- `POST /api/v1/tasks/{id}/assign` - Assign or unassign a teammate
 
 ### Handovers
 - `POST /api/v1/handovers` - Create handover
 - `GET /api/v1/handovers` - List handovers
 - `POST /api/v1/handovers/parse-handover` - Parse handover text
+- `PATCH /api/v1/handovers/{id}/items/{item_id}` - Assign or update a follow-up
+
+### Notifications
+- `GET /api/v1/notifications` - List urgent report, task assignment, and overdue task alerts
+- `PATCH /api/v1/notifications/{id}/read` - Mark an alert as read
 
 ### Analytics
 - `GET /api/v1/analytics/summary` - Dashboard analytics

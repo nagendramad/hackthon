@@ -6,8 +6,9 @@ from datetime import datetime, timedelta
 
 from app.core.database import get_db
 from app.core.security import get_current_active_user, require_roles
-from app.models.user import User, Task, TaskStatus, TaskPriority
-from app.schemas import TaskCreate, TaskUpdate, TaskResponse, PaginatedResponse
+from app.models.user import User, Task, TaskStatus, TaskPriority, OperationalReport
+from app.schemas import TaskCreate, TaskUpdate, TaskAssignmentRequest, TaskResponse, PaginatedResponse
+from app.services.notification_service import notify_task_assignment
 
 router = APIRouter()
 
@@ -26,9 +27,12 @@ def create_task(
         assigned_by=current_user.id,
         due_date=task_data.due_date,
         priority=task_data.priority,
-        status=TaskStatus.PENDING,
+        status=TaskStatus.ASSIGNED if task_data.assigned_to else TaskStatus.PENDING,
     )
     db.add(task)
+    db.flush()
+    if task.assigned_to:
+        notify_task_assignment(db, task, task.assigned_to)
     db.commit()
     db.refresh(task)
     return task
@@ -116,13 +120,18 @@ def get_my_tasks(
 
 @router.get("/{task_id}", response_model=TaskResponse)
 def get_task(task_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    task = db.query(Task).filter(Task.id == task_id).first()
+    task = db.query(Task).join(Task.report).filter(
+        Task.id == task_id,
+        OperationalReport.store_id == current_user.store_id,
+    ).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     
     # Check permissions
     if current_user.role.role_name == "employee" and task.assigned_to != current_user.id:
         raise HTTPException(status_code=403, detail="Not authorized")
+    if current_user.role.role_name == "supervisor" and task.report.department_id != current_user.department_id:
+        raise HTTPException(status_code=403, detail="Not authorized for this department")
     
     return task
 
@@ -134,9 +143,15 @@ def update_task(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
-    task = db.query(Task).filter(Task.id == task_id).first()
+    task = db.query(Task).join(Task.report).filter(
+        Task.id == task_id,
+        OperationalReport.store_id == current_user.store_id,
+    ).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
+
+    if current_user.role.role_name == "supervisor" and task.report.department_id != current_user.department_id:
+        raise HTTPException(status_code=403, detail="Not authorized for this department")
     
     # Check permissions
     if current_user.role.role_name == "employee" and task.assigned_to != current_user.id:
@@ -148,6 +163,7 @@ def update_task(
                 del update_data[field]
     else:
         update_data = task_data.model_dump(exclude_unset=True)
+        update_data.pop("assigned_to", None)
     
     for field, value in update_data.items():
         setattr(task, field, value)
@@ -164,21 +180,37 @@ def update_task(
 @router.post("/{task_id}/assign", response_model=TaskResponse)
 def assign_task(
     task_id: int,
-    assigned_to: int,
+    assignment: TaskAssignmentRequest,
     db: Session = Depends(get_db),
     current_user: User = Depends(require_roles("supervisor", "manager", "admin")),
 ):
-    task = db.query(Task).filter(Task.id == task_id).first()
+    task = db.query(Task).join(Task.report).filter(
+        Task.id == task_id,
+        OperationalReport.store_id == current_user.store_id,
+    ).first()
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     
-    assignee = db.query(User).filter(User.id == assigned_to).first()
-    if not assignee:
-        raise HTTPException(status_code=404, detail="Assignee not found")
-    
-    task.assigned_to = assigned_to
+    if current_user.role.role_name == "supervisor" and task.report.department_id != current_user.department_id:
+        raise HTTPException(status_code=403, detail="Not authorized for this department")
+
+    assignee = None
+    if assignment.assigned_to is not None:
+        assignee = db.query(User).filter(
+            User.id == assignment.assigned_to,
+            User.store_id == current_user.store_id,
+            User.status == "active",
+        ).first()
+    if assignment.assigned_to is not None and not assignee:
+        raise HTTPException(status_code=404, detail="Assignee not found in this store")
+    if assignee and current_user.role.role_name == "supervisor" and assignee.department_id != task.report.department_id:
+        raise HTTPException(status_code=400, detail="Choose a teammate from the task department")
+
+    task.assigned_to = assignee.id if assignee else None
     task.assigned_by = current_user.id
-    task.status = TaskStatus.ASSIGNED
+    task.status = TaskStatus.ASSIGNED if assignee else TaskStatus.PENDING
+    if assignee:
+        notify_task_assignment(db, task, assignee.id)
     db.commit()
     db.refresh(task)
     return task

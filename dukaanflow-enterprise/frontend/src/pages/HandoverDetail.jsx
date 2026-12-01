@@ -3,37 +3,47 @@ import { Link, useParams } from 'react-router-dom'
 import api from '../services/api'
 import { ArrowLeft, ArrowRightLeft, AlertTriangle, CheckCircle, Clock, User } from 'lucide-react'
 import toast from 'react-hot-toast'
+import { useAuth } from '../context/AuthContext'
 
 function parseItems(raw) {
-  if (!raw) return {}
-  if (typeof raw === 'object') return raw
-  try { return JSON.parse(raw) } catch { return { pending: [raw] } }
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw.map((item, index) => typeof item === 'string'
+    ? { id: `legacy-${index + 1}`, text: item, status: 'pending', assigned_to: null }
+    : item)
+  if (typeof raw === 'string') {
+    try { return parseItems(JSON.parse(raw)) } catch { return [{ id: 'legacy-1', text: raw, status: 'pending', assigned_to: null }] }
+  }
+  return []
 }
 
-function normalizeGroups(items) {
-  if (Array.isArray(items)) return { pending: items, resolved: [], watch_next_shift: [] }
+function groupItems(items) {
   return {
-    pending: items.pending || items.pending_tasks || [],
-    resolved: items.resolved || items.resolved_items || [],
-    watch_next_shift: items.watch_next_shift || [
-      ...(items.unresolved_issues || []),
-      ...(items.expected_deliveries || []),
-      ...(items.notes || []),
-    ],
+    pending: items.filter(item => item.status === 'pending'),
+    resolved: items.filter(item => item.status === 'resolved'),
+    watch: items.filter(item => item.status === 'watch'),
   }
 }
 
+const followUpGroups = [
+  { key: 'pending', title: 'Pending', tone: 'border-amber-200 bg-amber-50', icon: Clock },
+  { key: 'resolved', title: 'Resolved this shift', tone: 'border-green-200 bg-green-50', icon: CheckCircle },
+  { key: 'watch', title: 'Watch next shift', tone: 'border-blue-200 bg-blue-50', icon: AlertTriangle },
+]
+
 export default function HandoverDetail() {
   const { id } = useParams()
+  const { user } = useAuth()
   const [handover, setHandover] = useState(null)
+  const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [savingItemId, setSavingItemId] = useState(null)
 
   useEffect(() => {
     const fetchHandover = async () => {
       setLoading(true)
       try {
-        const res = await api.get(`/handovers/${id}`)
-        setHandover(res.data)
+        const response = await api.get(`/handovers/${id}`)
+        setHandover(response.data)
       } catch {
         toast.error('Could not load this handover. Try again.')
       } finally {
@@ -41,16 +51,32 @@ export default function HandoverDetail() {
       }
     }
     fetchHandover()
+    api.get('/users?page=1&page_size=100').then(response => setUsers(response.data.items || [])).catch(() => {})
   }, [id])
 
-  if (loading) return <div className="space-y-5 animate-pulse"><div className="h-8 w-64 rounded bg-secondary-200" /><div className="grid gap-5 lg:grid-cols-3"><div className="space-y-5 lg:col-span-2"><div className="h-48 rounded-xl bg-secondary-200" /><div className="h-64 rounded-xl bg-secondary-200" /></div><div className="h-64 rounded-xl bg-secondary-200" /></div></div>
-
-  if (!handover) {
-    return <div className="card empty-state py-12"><ArrowRightLeft className="empty-state-icon" /><h2 className="text-lg font-semibold text-secondary-900">Handover not found</h2><Link to="/handovers" className="btn-primary mt-4">Back to handovers</Link></div>
+  const updateFollowUp = async (item, changes) => {
+    setSavingItemId(item.id)
+    try {
+      const response = await api.patch(`/handovers/${handover.id}/items/${item.id}`, changes)
+      setHandover(response.data)
+      toast.success('Follow-up updated')
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Could not update follow-up')
+    } finally {
+      setSavingItemId(null)
+    }
   }
 
-  const groups = normalizeGroups(parseItems(handover.pending_items))
-  const hasItems = Object.values(groups).some(items => items.length)
+  if (loading) return <div className="space-y-5 animate-pulse"><div className="h-8 w-64 rounded bg-secondary-200" /><div className="grid gap-5 lg:grid-cols-3"><div className="space-y-5 lg:col-span-2"><div className="h-48 rounded-xl bg-secondary-200" /><div className="h-64 rounded-xl bg-secondary-200" /></div><div className="h-64 rounded-xl bg-secondary-200" /></div></div>
+  if (!handover) return <div className="card empty-state py-12"><ArrowRightLeft className="empty-state-icon" /><h2 className="text-lg font-semibold text-secondary-900">Handover not found</h2><Link to="/handovers" className="btn-primary mt-4">Back to handovers</Link></div>
+
+  const items = parseItems(handover.pending_items)
+  const groups = groupItems(items)
+  const hasItems = items.length > 0
+  const role = user?.role?.role_name
+  const canManageItems = ['admin', 'manager'].includes(role)
+    || (role === 'supervisor' && user?.department_id === handover.department_id)
+    || (role === 'employee' && [handover.outgoing_employee_id, handover.incoming_employee_id].includes(user?.id))
   const createdAt = handover.created_at ? new Date(handover.created_at).toLocaleString() : 'Date unavailable'
 
   return (
@@ -68,26 +94,33 @@ export default function HandoverDetail() {
         <div className="space-y-6 lg:col-span-2">
           <section className="card p-6">
             <h2 className="mb-4 text-lg font-semibold text-secondary-900">Shift summary</h2>
-            <div className="rounded-xl border border-secondary-200 bg-secondary-50 p-4">
-              <p className="whitespace-pre-wrap leading-6 text-secondary-700">{handover.handover_summary || 'No summary provided.'}</p>
-            </div>
+            <div className="rounded-xl border border-secondary-200 bg-secondary-50 p-4"><p className="whitespace-pre-wrap leading-6 text-secondary-700">{handover.handover_summary || 'No summary provided.'}</p></div>
           </section>
 
           <section className="card p-6">
             <div className="mb-4 flex items-start justify-between gap-3">
-              <div><h2 className="text-lg font-semibold text-secondary-900">Shift follow-up</h2><p className="text-sm text-secondary-500">Open work and context for the incoming team.</p></div>
-              {hasItems && <span className="badge bg-primary-50 text-primary-700">{Object.values(groups).reduce((total, items) => total + items.length, 0)} items</span>}
+              <div><h2 className="text-lg font-semibold text-secondary-900">Follow-ups</h2><p className="text-sm text-secondary-500">Assign an owner and update status as work moves forward.</p></div>
+              {hasItems && <span className="badge bg-primary-50 text-primary-700">{items.length} items</span>}
             </div>
             {!hasItems ? <div className="empty-state py-8"><CheckCircle className="empty-state-icon text-green-500" /><p className="text-secondary-600">No follow-up items recorded for this shift.</p></div> : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                {[
-                  { key: 'pending', title: 'Pending', tone: 'border-amber-200 bg-amber-50', icon: Clock },
-                  { key: 'resolved', title: 'Resolved this shift', tone: 'border-green-200 bg-green-50', icon: CheckCircle },
-                  { key: 'watch_next_shift', title: 'Watch next shift', tone: 'border-blue-200 bg-blue-50', icon: AlertTriangle },
-                ].map(({ key, title, tone, icon: Icon }) => (
+                {followUpGroups.map(({ key, title, tone, icon: Icon }) => (
                   <section key={key} className={`rounded-xl border p-4 ${tone}`}>
                     <h3 className="flex items-center gap-2 font-semibold text-secondary-900"><Icon className="h-4 w-4" />{title}<span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-xs">{groups[key].length}</span></h3>
-                    {groups[key].length ? <ul className="mt-3 space-y-2">{groups[key].map((item, index) => <li key={`${key}-${index}`} className="rounded-lg bg-white/80 p-3 text-sm leading-5 text-secondary-700">{item}</li>)}</ul> : <p className="mt-3 text-sm text-secondary-500">Nothing listed</p>}
+                    {groups[key].length ? <ul className="mt-3 space-y-3">{groups[key].map(item => (
+                      <li key={item.id} className="rounded-lg bg-white/90 p-3">
+                        <p className="text-sm leading-5 text-secondary-800">{item.text}</p>
+                        <p className="mt-2 flex items-center gap-1 text-xs text-secondary-500"><User className="h-3 w-3" />{users.find(person => person.id === item.assigned_to)?.name || 'No owner'}</p>
+                        {canManageItems && <div className="mt-3 space-y-2">
+                          <select aria-label={`Owner for ${item.text}`} value={item.assigned_to || ''} disabled={savingItemId === item.id} onChange={event => updateFollowUp(item, { assigned_to: event.target.value ? Number(event.target.value) : null })} className="input bg-white py-1 text-xs">
+                            <option value="">Unassigned</option>{users.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+                          </select>
+                          <select aria-label={`Status for ${item.text}`} value={item.status} disabled={savingItemId === item.id} onChange={event => updateFollowUp(item, { status: event.target.value })} className="input bg-white py-1 text-xs">
+                            <option value="pending">Pending</option><option value="resolved">Resolved</option><option value="watch">Watch next shift</option>
+                          </select>
+                        </div>}
+                      </li>
+                    ))}</ul> : <p className="mt-3 text-sm text-secondary-500">Nothing listed</p>}
                   </section>
                 ))}
               </div>

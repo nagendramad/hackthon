@@ -37,6 +37,7 @@ from app.schemas import (
     PaginatedResponse,
 )
 from app.services.ai_service import parse_report_text
+from app.services.notification_service import notify_urgent_report
 
 router = APIRouter()
 
@@ -130,6 +131,9 @@ def create_report(
             priority=report_data.priority,
         )
         db.add(ticket)
+
+    if report_data.priority in [TaskPriority.URGENT, TaskPriority.CRITICAL]:
+        notify_urgent_report(db, report)
     
     db.commit()
     db.refresh(report)

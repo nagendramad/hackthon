@@ -174,6 +174,12 @@ export default function CreateReport() {
   const extractionFields = ['product', 'quantity', 'unit', 'expected_quantity', 'received_quantity', 'supplier_name', 'invoice_number', 'equipment_name', 'issue_description', 'location', 'issue_type', 'department']
   const reviewFields = [...new Set([...extractionFields.filter(key => editedExtraction[key] !== undefined && editedExtraction[key] !== null), ...missingFields])]
   const fieldLabel = key => key.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
+  const sourceEvidence = value => {
+    const candidate = String(value ?? '').trim()
+    if (!candidate) return null
+    const index = reportText.toLocaleLowerCase().indexOf(candidate.toLocaleLowerCase())
+    return index < 0 ? null : reportText.slice(index, index + candidate.length)
+  }
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -358,23 +364,27 @@ export default function CreateReport() {
                   {reviewFields.length === 0 && <p className="text-sm text-secondary-500">No structured fields were detected. Add a description below.</p>}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {reviewFields.map(key => {
-                      const needsReview = missingFields.includes(key) || aiResult?.missing_fields?.includes(key)
                       const value = editedExtraction[key] ?? ''
-                  return (
-                    <div key={key} className={needsReview ? 'rounded-lg bg-amber-50 p-3 ring-1 ring-amber-200' : ''}>
-                      <label className="label flex flex-wrap items-center justify-between gap-2">
-                        <span>{fieldLabel(key)}</span>
-                        {needsReview && <span className="text-xs font-medium text-amber-700">Needs review</span>}
-                      </label>
-                      <input
-                        type="text"
-                        value={value}
-                        onChange={(e) => handleExtractionChange(key, e.target.value)}
-                        className={`input ${needsReview ? 'border-amber-300 bg-white focus:ring-amber-400' : ''}`}
-                        placeholder={`Add ${fieldLabel(key).toLowerCase()}`}
-                      />
-                    </div>
-                  )
+                      const evidence = sourceEvidence(value)
+                      const needsReview = missingFields.includes(key) || aiResult?.missing_fields?.includes(key) || (String(value).trim() && !evidence)
+                      return (
+                        <div key={key} className={needsReview ? 'rounded-lg bg-amber-50 p-3 ring-1 ring-amber-200' : ''}>
+                          <label className="label flex flex-wrap items-center justify-between gap-2">
+                            <span>{fieldLabel(key)}</span>
+                            {needsReview && <span className="text-xs font-medium text-amber-700">Needs review</span>}
+                          </label>
+                          <input
+                            type="text"
+                            value={value}
+                            onChange={(e) => handleExtractionChange(key, e.target.value)}
+                            className={`input ${needsReview ? 'border-amber-300 bg-white focus:ring-amber-400' : ''}`}
+                            placeholder={`Add ${fieldLabel(key).toLowerCase()}`}
+                          />
+                          <p className={`mt-1 text-xs ${evidence ? 'text-green-700' : 'text-amber-700'}`}>
+                            {evidence ? `Source match: “${evidence}”` : 'No exact source match. Confirm this detail before submitting.'}
+                          </p>
+                        </div>
+                      )
                     })}
                   </div>
                 </div>

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import toast from 'react-hot-toast'
 import { TableSkeleton } from '../components/Skeleton'
+import { useAuth } from '../context/AuthContext'
 
 const statuses = ['pending', 'assigned', 'in_progress', 'waiting_approval', 'completed', 'rejected', 'escalated']
 const priorities = ['low', 'normal', 'high', 'urgent', 'critical']
@@ -37,6 +38,7 @@ const priorityColors = {
 }
 
 export default function Tasks() {
+  const { user } = useAuth()
   const [searchParams] = useSearchParams()
   const [tasks, setTasks] = useState([])
   const [departments, setDepartments] = useState([])
@@ -101,6 +103,16 @@ export default function Tasks() {
     }
   }
 
+  const updateTaskAssignee = async (taskId, assignedTo) => {
+    try {
+      await api.post(`/tasks/${taskId}/assign`, { assigned_to: assignedTo ? Number(assignedTo) : null })
+      toast.success(assignedTo ? 'Task assigned' : 'Task unassigned')
+      fetchTasks()
+    } catch (error) {
+      toast.error(error.response?.data?.detail || 'Could not update task owner')
+    }
+  }
+
   const formatDate = (dateStr) => {
     if (!dateStr) return ''
     return new Date(dateStr).toLocaleDateString()
@@ -116,6 +128,7 @@ export default function Tasks() {
     if (!task.due_date) return false
     return new Date(task.due_date) < new Date() && !['completed', 'rejected'].includes(task.status)
   }
+  const canAssignTasks = ['admin', 'manager', 'supervisor'].includes(user?.role?.role_name)
 
   return (
     <div className="space-y-6">
@@ -244,6 +257,10 @@ export default function Tasks() {
                     <td className="px-4 py-3 text-sm">
                       <span className={task.assignee?.name ? 'font-medium text-secondary-700' : 'font-semibold text-amber-700'}>{task.assignee?.name || 'Unassigned'}</span>
                       {task.assignee?.department?.department_name && <p className="mt-1 text-xs text-secondary-500">{task.assignee.department.department_name}</p>}
+                      {canAssignTasks && <select aria-label={`Assign ${task.task_title}`} value={task.assigned_to || ''} onChange={event => updateTaskAssignee(task.id, event.target.value)} className="input mt-2 min-w-36 py-1 text-xs">
+                        <option value="">Unassigned</option>
+                        {users.filter(person => !task.report?.department_id || person.department_id === task.report.department_id || user?.role?.role_name !== 'supervisor').map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
+                      </select>}
                     </td>
                     <td className="px-4 py-3">
                       <span className={`badge ${priorityColors[task.priority]}`}>{task.priority}</span>
