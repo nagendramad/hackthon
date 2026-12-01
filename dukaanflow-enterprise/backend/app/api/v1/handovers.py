@@ -157,6 +157,7 @@ def parse_handover_text(
     pending_tasks = []
     unresolved_issues = []
     expected_deliveries = []
+    resolved_items = []
     notes = []
     
     lines = text.split('.')
@@ -164,7 +165,9 @@ def parse_handover_text(
         line = line.strip().lower()
         if not line:
             continue
-        if any(kw in line for kw in ["pending", "task", "need to", "should"]):
+        if any(kw in line for kw in ["resolved", "fixed", "repaired", "completed", "finished", "restocked"]):
+            resolved_items.append(line)
+        elif any(kw in line for kw in ["pending", "task", "need to", "should"]):
             pending_tasks.append(line)
         elif any(kw in line for kw in ["issue", "problem", "unresolved", "broken", "not working"]):
             unresolved_issues.append(line)
@@ -179,9 +182,8 @@ def parse_handover_text(
             "handover_summary": text[:500],
             "pending_items": {
                 "pending_tasks": pending_tasks,
-                "unresolved_issues": unresolved_issues,
-                "expected_deliveries": expected_deliveries,
-                "notes": notes,
+                "resolved_items": resolved_items,
+                "watch_next_shift": unresolved_issues + expected_deliveries + notes,
             }
         },
         "error": None,

@@ -1,6 +1,6 @@
 export function TableSkeleton({ rows = 5, columns = 7 }) {
   return (
-    <tbody>
+    <>
       {Array.from({ length: rows }).map((_, rowIndex) => (
         <tr key={rowIndex} className="animate-pulse">
           {Array.from({ length: columns }).map((_, colIndex) => (
@@ -10,7 +10,7 @@ export function TableSkeleton({ rows = 5, columns = 7 }) {
           ))}
         </tr>
       ))}
-    </tbody>
+    </>
   )
 }
 
@@ -101,26 +101,25 @@ export function ModalSkeleton() {
 
 export function DashboardSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div aria-label="Loading dashboard" className="space-y-6 animate-pulse">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="h-8 bg-secondary-200 rounded w-48 mb-2" />
-          <div className="h-4 bg-secondary-200 rounded w-64" />
+          <div className="mb-3 h-3 w-28 rounded bg-secondary-200" />
+          <div className="mb-2 h-8 w-72 max-w-full rounded bg-secondary-200" />
+          <div className="h-4 w-64 max-w-full rounded bg-secondary-200" />
         </div>
         <div className="h-10 bg-secondary-200 rounded w-32" />
       </div>
       
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {Array.from({ length: 6 }).map((_, i) => (
           <StatCardSkeleton key={i} />
         ))}
       </div>
-      
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ChartSkeleton />
-        <ChartSkeleton />
-        <ChartSkeleton />
-        <ChartSkeleton />
+
+      <div className="card overflow-hidden">
+        <div className="border-b border-secondary-200 p-5"><div className="mb-2 h-5 w-36 rounded bg-secondary-200" /><div className="h-4 w-64 rounded bg-secondary-200" /></div>
+        {Array.from({ length: 4 }).map((_, i) => <div key={i} className="flex items-center justify-between gap-4 border-b border-secondary-100 p-5"><div className="flex-1"><div className="mb-2 h-4 w-3/4 rounded bg-secondary-200" /><div className="h-3 w-1/2 rounded bg-secondary-200" /></div><div className="h-9 w-24 rounded bg-secondary-200" /></div>)}
       </div>
     </div>
   )

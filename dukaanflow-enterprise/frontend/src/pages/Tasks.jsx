@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import api from '../services/api'
 import { 
   Search, 
@@ -37,19 +37,33 @@ const priorityColors = {
 }
 
 export default function Tasks() {
+  const [searchParams] = useSearchParams()
   const [tasks, setTasks] = useState([])
+  const [departments, setDepartments] = useState([])
+  const [users, setUsers] = useState([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [pagination, setPagination] = useState({ page: 1, page_size: 20, total: 0, total_pages: 0 })
-  const [filters, setFilters] = useState({ search: '', status: '', priority: '', assigned_to: '' })
-  const [filterOpen, setFilterOpen] = useState(false)
+  const [filters, setFilters] = useState({ search: '', status: searchParams.get('status') || '', priority: '', assigned_to: '', department_id: '', overdue: searchParams.get('overdue') === 'true' ? 'true' : '' })
+  const [filterOpen, setFilterOpen] = useState(Boolean(searchParams.get('status') || searchParams.get('overdue')))
   const [myTasksOnly, setMyTasksOnly] = useState(false)
 
   useEffect(() => {
     fetchTasks()
   }, [pagination.page, filters, myTasksOnly])
 
+  useEffect(() => {
+    Promise.all([api.get('/users/departments'), api.get('/users?page=1&page_size=100')])
+      .then(([departmentRes, userRes]) => {
+        setDepartments(departmentRes.data)
+        setUsers(userRes.data.items || [])
+      })
+      .catch(() => toast.error('Could not load department and assignee filters'))
+  }, [])
+
   const fetchTasks = async () => {
     setLoading(true)
+    setLoadError(false)
     try {
       const params = new URLSearchParams({
         page: pagination.page,
@@ -58,11 +72,14 @@ export default function Tasks() {
       })
       const endpoint = myTasksOnly ? '/tasks/my-tasks' : '/tasks'
       const res = await api.get(`${endpoint}?${params}`)
-      setTasks(res.data.items || res.data)
-      if (res.data.total) {
+      const items = res.data.items || res.data
+      const priorityRank = { critical: 0, urgent: 1, high: 2, normal: 3, low: 4 }
+      setTasks([...items].sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || (priorityRank[a.priority] ?? 5) - (priorityRank[b.priority] ?? 5) || new Date(a.created_at) - new Date(b.created_at)))
+      if (typeof res.data.total === 'number') {
         setPagination(prev => ({ ...prev, total: res.data.total, total_pages: res.data.total_pages }))
       }
     } catch (error) {
+      setLoadError(true)
       toast.error('Failed to load tasks')
     } finally {
       setLoading(false)
@@ -89,6 +106,12 @@ export default function Tasks() {
     return new Date(dateStr).toLocaleDateString()
   }
 
+  const taskAge = (dateStr) => {
+    if (!dateStr) return 'Age unavailable'
+    const days = Math.max(0, Math.floor((Date.now() - new Date(dateStr).getTime()) / 86400000))
+    return days === 0 ? 'Created today' : `${days} day${days === 1 ? '' : 's'} old`
+  }
+
   const isOverdue = (task) => {
     if (!task.due_date) return false
     return new Date(task.due_date) < new Date() && !['completed', 'rejected'].includes(task.status)
@@ -100,7 +123,7 @@ export default function Tasks() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-secondary-900">Tasks</h1>
-          <p className="text-secondary-500">Manage and track operational tasks</p>
+          <p className="text-secondary-500">Priority, ownership, status, and due dates at a glance.</p>
         </div>
         <div className="flex gap-2">
           <label className="flex items-center gap-2 cursor-pointer">
@@ -130,7 +153,7 @@ export default function Tasks() {
 
         {filterOpen && (
           <div className="p-4 space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
               <div>
                 <label className="label">Search</label>
                 <div className="relative">
@@ -159,10 +182,24 @@ export default function Tasks() {
                 </select>
               </div>
               <div>
+                <label className="label">Department</label>
+                <select value={filters.department_id} onChange={(e) => handleFilterChange('department_id', e.target.value)} className="input">
+                  <option value="">All departments</option>
+                  {departments.map(department => <option key={department.id} value={department.id}>{department.department_name}</option>)}
+                </select>
+              </div>
+              <div>
                 <label className="label">Assignee</label>
-                <input type="text" placeholder="Assignee name" value={filters.assigned_to} onChange={(e) => handleFilterChange('assigned_to', e.target.value)} className="input" />
+                <select value={filters.assigned_to} onChange={(e) => handleFilterChange('assigned_to', e.target.value)} className="input">
+                  <option value="">Anyone</option>
+                  {users.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
+                </select>
               </div>
             </div>
+            <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-secondary-700">
+              <input type="checkbox" checked={filters.overdue === 'true'} onChange={e => handleFilterChange('overdue', e.target.checked ? 'true' : '')} className="rounded border-secondary-300 text-primary-600 focus:ring-primary-500" />
+              Show overdue tasks only
+            </label>
           </div>
         )}
       </div>
@@ -173,7 +210,7 @@ export default function Tasks() {
           <table className="w-full">
             <thead className="bg-secondary-50 border-b border-secondary-200">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold text-secondary-500 uppercase tracking-wider">Task</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold text-secondary-500 uppercase tracking-wider">Task / Age</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-secondary-500 uppercase tracking-wider">Source Report</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-secondary-500 uppercase tracking-wider">Assignee</th>
                 <th className="px-4 py-3 text-left text-xs font-semibold text-secondary-500 uppercase tracking-wider">Priority</th>
@@ -185,14 +222,17 @@ export default function Tasks() {
             <tbody className="divide-y divide-secondary-200">
               {loading ? (
                 <TableSkeleton rows={5} columns={7} />
+              ) : loadError ? (
+                <tr><td colSpan={7} className="px-4 py-10 text-center"><AlertTriangle className="mx-auto mb-3 h-10 w-10 text-amber-500" /><p className="font-medium text-secondary-800">Could not load tasks</p><p className="mt-1 text-sm text-secondary-500">Check your connection and try again.</p><button onClick={fetchTasks} className="mt-3 text-sm font-semibold text-primary-700">Retry</button></td></tr>
               ) : tasks.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-secondary-500"><ClipboardList className="w-12 h-12 mx-auto mb-3 text-secondary-300" /><p>No tasks found</p></td></tr>
+                <tr><td colSpan={7} className="px-4 py-10 text-center"><ClipboardList className="mx-auto mb-3 h-10 w-10 text-secondary-300" /><p className="font-medium text-secondary-800">No tasks match these filters</p><p className="mt-1 text-sm text-secondary-500">Clear a filter or check back when new work is assigned.</p><button onClick={() => setFilters({ search: '', status: '', priority: '', assigned_to: '', department_id: '', overdue: '' })} className="mt-3 text-sm font-semibold text-primary-700">Clear filters</button></td></tr>
               ) : (
                 tasks.map(task => (
                   <tr key={task.id} className={`hover:bg-secondary-50 ${isOverdue(task) ? 'bg-red-50' : ''}`}>
                     <td className="px-4 py-3">
                       <Link to={`/tasks/${task.id}`} className="font-medium text-secondary-900 hover:text-primary-600">{task.task_title}</Link>
-                      <p className="text-sm text-secondary-500 truncate max-w-xs">{task.description}</p>
+                      <p className="mt-1 max-w-xs truncate text-xs text-secondary-500">{task.description || 'No task description'}</p>
+                      <p className="mt-1 text-xs font-medium text-secondary-400">{taskAge(task.created_at)}</p>
                     </td>
                     <td className="px-4 py-3">
                       {task.report ? (
@@ -201,7 +241,10 @@ export default function Tasks() {
                         </Link>
                       ) : 'Standalone'}
                     </td>
-                    <td className="px-4 py-3 text-sm text-secondary-600">{task.assignee?.name || 'Unassigned'}</td>
+                    <td className="px-4 py-3 text-sm">
+                      <span className={task.assignee?.name ? 'font-medium text-secondary-700' : 'font-semibold text-amber-700'}>{task.assignee?.name || 'Unassigned'}</span>
+                      {task.assignee?.department?.department_name && <p className="mt-1 text-xs text-secondary-500">{task.assignee.department.department_name}</p>}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={`badge ${priorityColors[task.priority]}`}>{task.priority}</span>
                     </td>
@@ -215,7 +258,7 @@ export default function Tasks() {
                       </select>
                     </td>
                     <td className="px-4 py-3 text-sm text-secondary-600">
-                      {formatDate(task.due_date)}
+                      {task.due_date ? formatDate(task.due_date) : <span className="text-secondary-400">No due date</span>}
                       {isOverdue(task) && <span className="ml-2 badge bg-red-100 text-red-700">Overdue</span>}
                     </td>
                     <td className="px-4 py-3">
@@ -228,7 +271,7 @@ export default function Tasks() {
           </table>
         </div>
 
-        {pagination.total_pages > 1 && (
+        {!myTasksOnly && pagination.total_pages > 1 && (
           <div className="px-4 py-3 border-t border-secondary-200 flex items-center justify-between">
             <p className="text-sm text-secondary-500">Showing {((pagination.page - 1) * pagination.page_size) + 1} to {Math.min(pagination.page * pagination.page_size, pagination.total)} of {pagination.total}</p>
             <div className="flex gap-2">

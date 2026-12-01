@@ -3,11 +3,25 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
   * {
     @apply border-secondary-200;
   }
   body {
-    @apply bg-secondary-50 text-secondary-900 antialiased;
+    @apply bg-slate-50 text-secondary-900 antialiased;
+    font-feature-settings: "ss01" on;
+  }
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-primary-500 ring-offset-2;
   }
 }
 
@@ -34,10 +48,25 @@
     @apply block text-sm font-medium text-secondary-700 mb-1;
   }
   .card {
-    @apply bg-white rounded-xl shadow-sm border border-secondary-200;
+    @apply bg-white rounded-xl shadow-sm border border-secondary-200/80;
   }
   .badge {
     @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-secondary-900 sm:text-3xl;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-wider text-primary-700;
+  }
+  .empty-state {
+    @apply flex flex-col items-center justify-center px-6 text-center;
+  }
+  .empty-state-icon {
+    @apply mb-3 h-10 w-10 text-secondary-300;
+  }
+  .stat-card {
+    min-height: 92px;
   }
 }
 
@@ -56,5 +85,25 @@
   .scrollbar-thin::-webkit-scrollbar-thumb {
     background-color: theme('colors.secondary.300');
     border-radius: 3px;
+  }
+}
+
+@media (max-width: 640px) {
+  .input {
+    min-height: 44px;
+  }
+  .btn {
+    min-height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

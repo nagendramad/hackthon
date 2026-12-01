@@ -1,6 +1,6 @@
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Dict, Union
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from decimal import Decimal
 import enum
 
@@ -341,6 +341,24 @@ class TaskUpdate(BaseModel):
     priority: Optional[TaskPriority] = None
 
 
+class TaskAssigneeSummary(BaseModel):
+    id: int
+    name: str
+    department: Optional[DepartmentResponse] = None
+
+    class Config:
+        from_attributes = True
+
+
+class TaskReportSummary(BaseModel):
+    id: int
+    report_type: ReportType
+    description: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
 class TaskResponse(TaskBase):
     id: int
     report_id: Optional[int] = None
@@ -348,6 +366,8 @@ class TaskResponse(TaskBase):
     status: TaskStatus
     created_at: datetime
     completed_at: Optional[datetime] = None
+    assignee: Optional[TaskAssigneeSummary] = None
+    report: Optional[TaskReportSummary] = None
 
     class Config:
         from_attributes = True
@@ -359,7 +379,7 @@ class ShiftHandoverBase(BaseModel):
     department_id: Optional[int] = None
     shift_name: str
     handover_summary: Optional[str] = None
-    pending_items: Optional[List[str]] = None
+    pending_items: Optional[Union[List[str], Dict[str, List[str]]]] = None
 
 
 class ShiftHandoverCreate(ShiftHandoverBase):
@@ -367,11 +387,41 @@ class ShiftHandoverCreate(ShiftHandoverBase):
     incoming_employee_id: Optional[int] = None
 
 
+class HandoverPersonSummary(BaseModel):
+    id: int
+    name: str
+
+    class Config:
+        from_attributes = True
+
+
+class HandoverDepartmentSummary(BaseModel):
+    id: int
+    department_name: str
+
+    class Config:
+        from_attributes = True
+
+
 class ShiftHandoverResponse(ShiftHandoverBase):
     id: int
     outgoing_employee_id: int
     incoming_employee_id: Optional[int] = None
     created_at: datetime
+    department: Optional[HandoverDepartmentSummary] = None
+    outgoing_employee: Optional[HandoverPersonSummary] = None
+    incoming_employee: Optional[HandoverPersonSummary] = None
+
+    @field_validator("pending_items", mode="before")
+    @classmethod
+    def decode_pending_items(cls, value):
+        if isinstance(value, str):
+            import json
+            try:
+                return json.loads(value)
+            except json.JSONDecodeError:
+                return [value] if value else []
+        return value
 
     class Config:
         from_attributes = True

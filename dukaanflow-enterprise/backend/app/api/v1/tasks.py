@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, or_
 from typing import List, Optional
 from datetime import datetime, timedelta
 
@@ -41,6 +41,9 @@ def list_tasks(
     status: Optional[TaskStatus] = None,
     assigned_to: Optional[int] = None,
     priority: Optional[TaskPriority] = None,
+    department_id: Optional[int] = None,
+    search: Optional[str] = None,
+    overdue: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
@@ -50,8 +53,7 @@ def list_tasks(
         query = query.filter(Task.assigned_to == current_user.id)
     elif current_user.role.role_name == "supervisor" and current_user.department_id:
         # Supervisors see tasks in their department
-        from app.models.user import OperationalReport
-        query = query.join(OperationalReport).filter(OperationalReport.department_id == current_user.department_id)
+        query = query.filter(Task.report.has(department_id=current_user.department_id))
     
     if status:
         query = query.filter(Task.status == status)
@@ -59,6 +61,16 @@ def list_tasks(
         query = query.filter(Task.assigned_to == assigned_to)
     if priority:
         query = query.filter(Task.priority == priority)
+    if department_id:
+        query = query.filter(Task.report.has(department_id=department_id))
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.filter(or_(Task.task_title.ilike(term), Task.description.ilike(term)))
+    if overdue:
+        query = query.filter(
+            Task.due_date < datetime.utcnow(),
+            Task.status.in_([TaskStatus.PENDING, TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS]),
+        )
     
     query = query.order_by(desc(Task.created_at))
     
@@ -77,12 +89,28 @@ def list_tasks(
 @router.get("/my-tasks", response_model=List[TaskResponse])
 def get_my_tasks(
     status: Optional[TaskStatus] = None,
+    priority: Optional[TaskPriority] = None,
+    department_id: Optional[int] = None,
+    search: Optional[str] = None,
+    overdue: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_active_user),
 ):
     query = db.query(Task).filter(Task.assigned_to == current_user.id)
     if status:
         query = query.filter(Task.status == status)
+    if priority:
+        query = query.filter(Task.priority == priority)
+    if department_id:
+        query = query.filter(Task.report.has(department_id=department_id))
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.filter(or_(Task.task_title.ilike(term), Task.description.ilike(term)))
+    if overdue:
+        query = query.filter(
+            Task.due_date < datetime.utcnow(),
+            Task.status.in_([TaskStatus.PENDING, TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS]),
+        )
     return query.order_by(desc(Task.created_at)).all()
 
 

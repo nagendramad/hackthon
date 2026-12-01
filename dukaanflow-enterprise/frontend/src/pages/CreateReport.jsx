@@ -66,8 +66,12 @@ export default function CreateReport() {
     try {
       const res = await api.post('/ai/parse-report', { text: reportText })
       if (res.data.success) {
-        setAiResult(res.data.extracted)
-        setEditedExtraction({ ...res.data.extracted })
+        const extracted = res.data.extracted || {}
+        setAiResult(extracted)
+        setEditedExtraction({ ...extracted })
+        if (reportTypes.some(type => type.value === extracted.intent)) setSelectedType(extracted.intent)
+        if (priorities.some(item => item.value === extracted.priority)) setPriority(extracted.priority)
+        if (extracted.location) setLocation(extracted.location)
         setStep(2)
         toast.success('AI analysis complete — review the extracted information')
       } else {
@@ -84,6 +88,16 @@ export default function CreateReport() {
     setEditedExtraction(prev => ({ ...prev, [key]: value }))
   }
 
+  const handleTypeChange = value => {
+    setSelectedType(value)
+    setEditedExtraction(prev => ({ ...prev, intent: value }))
+  }
+
+  const handlePriorityChange = value => {
+    setPriority(value)
+    setEditedExtraction(prev => ({ ...prev, priority: value }))
+  }
+
   const goBack = () => {
     if (step === 2) {
       setStep(1)
@@ -98,8 +112,8 @@ export default function CreateReport() {
       const reportData = {
         report_type: selectedType,
         original_text: reportText,
-        description: description || editedExtraction.product || '',
-        location: location || editedExtraction.location || '',
+        description: description || editedExtraction.issue_description || editedExtraction.product || reportText,
+        location: editedExtraction.location || location || '',
         priority,
         extracted_data: JSON.stringify(editedExtraction),
       }
@@ -128,36 +142,38 @@ export default function CreateReport() {
   const getMissingFields = (extraction) => {
     if (!extraction) return []
     const missing = []
-    if (extraction.missing_fields?.length) return extraction.missing_fields
-    
-    // Check based on report type
+    const isBlank = value => value === null || value === undefined || String(value).trim() === ''
+
     switch (selectedType) {
       case 'goods_discrepancy':
-        if (!extraction.product) missing.push('Product')
-        if (!extraction.expected_quantity) missing.push('Expected Quantity')
-        if (!extraction.received_quantity) missing.push('Received Quantity')
-        if (!extraction.supplier_name) missing.push('Supplier Name')
+        if (isBlank(extraction.product)) missing.push('product')
+        if (isBlank(extraction.expected_quantity)) missing.push('expected_quantity')
+        if (isBlank(extraction.received_quantity)) missing.push('received_quantity')
+        if (isBlank(extraction.supplier_name)) missing.push('supplier_name')
         break
       case 'damage_report':
       case 'expiry_report':
-        if (!extraction.product) missing.push('Product')
-        if (!extraction.quantity) missing.push('Quantity')
-        if (!extraction.location) missing.push('Location')
+        if (isBlank(extraction.product)) missing.push('product')
+        if (isBlank(extraction.quantity)) missing.push('quantity')
+        if (isBlank(extraction.location)) missing.push('location')
         break
       case 'maintenance_report':
-        if (!extraction.equipment_name) missing.push('Equipment Name')
-        if (!extraction.location) missing.push('Location')
+        if (isBlank(extraction.equipment_name)) missing.push('equipment_name')
+        if (isBlank(extraction.location)) missing.push('location')
         break
       case 'replenishment_request':
-        if (!extraction.product) missing.push('Product')
-        if (!extraction.location) missing.push('Location')
+        if (isBlank(extraction.product)) missing.push('product')
+        if (isBlank(extraction.location)) missing.push('location')
         break
     }
     return missing
   }
 
-  const missingFields = getMissingFields(aiResult)
+  const missingFields = getMissingFields(editedExtraction)
   const canConfirm = missingFields.length === 0
+  const extractionFields = ['product', 'quantity', 'unit', 'expected_quantity', 'received_quantity', 'supplier_name', 'invoice_number', 'equipment_name', 'issue_description', 'location', 'issue_type', 'department']
+  const reviewFields = [...new Set([...extractionFields.filter(key => editedExtraction[key] !== undefined && editedExtraction[key] !== null), ...missingFields])]
+  const fieldLabel = key => key.replace(/_/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
 
   return (
     <div className="max-w-3xl mx-auto space-y-6">
@@ -221,7 +237,7 @@ export default function CreateReport() {
                   <label className="label">Report Category</label>
                   <select
                     value={selectedType}
-                    onChange={(e) => setSelectedType(e.target.value)}
+                    onChange={(e) => handleTypeChange(e.target.value)}
                     className="input"
                   >
                     {reportTypes.map(t => (
@@ -233,7 +249,7 @@ export default function CreateReport() {
                   <label className="label">Priority</label>
                   <select
                     value={priority}
-                    onChange={(e) => setPriority(e.target.value)}
+                    onChange={(e) => handlePriorityChange(e.target.value)}
                     className="input"
                   >
                     {priorities.map(p => (
@@ -296,42 +312,72 @@ export default function CreateReport() {
         {/* Step 2: AI Extraction Review */}
         {step === 2 && aiResult && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-secondary-900">Review Extracted Information</h2>
-              <span className={`badge ${aiResult.requires_confirmation ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                {aiResult.requires_confirmation ? 'Ready to Confirm' : 'Missing Fields'}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-xl font-semibold text-secondary-900">Review the report details</h2>
+                <p className="mt-1 text-sm text-secondary-500">Check each suggestion against the original description. Missing or uncertain details are highlighted.</p>
+              </div>
+              <span className={`badge ${canConfirm ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
+                {canConfirm ? 'Ready to confirm' : `${missingFields.length} detail${missingFields.length === 1 ? '' : 's'} needed`}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
               {/* Original Text */}
-              <div className="lg:col-span-2">
-                <label className="label">Original Text</label>
-                <div className="p-4 bg-secondary-50 rounded-lg border border-secondary-200">
-                  <p className="text-sm text-secondary-700 whitespace-pre-wrap">{reportText}</p>
+              <div className="lg:sticky lg:top-20">
+                <label className="label">Original description</label>
+                <div className="rounded-xl border border-secondary-200 bg-secondary-50 p-4">
+                  <p className="text-sm leading-6 text-secondary-700 whitespace-pre-wrap">{reportText}</p>
+                  <p className="mt-3 border-t border-secondary-200 pt-3 text-xs text-secondary-500">Use this as the source of truth while reviewing AI suggestions.</p>
                 </div>
               </div>
 
               {/* Extracted Fields */}
               <div className="space-y-4">
-                {Object.entries(aiResult).map(([key, value]) => {
-                  if (key === 'missing_fields' || key === 'requires_confirmation' || key === 'intent') return null
-                  if (value === null || value === undefined || value === '') return null
-                  
-                  const label = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+                <div className="rounded-xl border border-secondary-200 bg-secondary-50 p-4">
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label className="label">Report category</label>
+                      <select value={selectedType} onChange={e => handleTypeChange(e.target.value)} className="input bg-white">
+                        {reportTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="label">Priority</label>
+                      <select value={priority} onChange={e => handlePriorityChange(e.target.value)} className="input bg-white">
+                        {priorities.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <div className="rounded-xl border border-secondary-200 p-4">
+                  <div className="mb-4 flex items-center justify-between gap-3">
+                    <h3 className="font-semibold text-secondary-900">Suggested details</h3>
+                    <span className="text-xs text-secondary-500">Editable before submission</span>
+                  </div>
+                  {reviewFields.length === 0 && <p className="text-sm text-secondary-500">No structured fields were detected. Add a description below.</p>}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {reviewFields.map(key => {
+                      const needsReview = missingFields.includes(key) || aiResult?.missing_fields?.includes(key)
+                      const value = editedExtraction[key] ?? ''
                   return (
-                    <div key={key}>
-                      <label className="label">{label}</label>
+                    <div key={key} className={needsReview ? 'rounded-lg bg-amber-50 p-3 ring-1 ring-amber-200' : ''}>
+                      <label className="label flex flex-wrap items-center justify-between gap-2">
+                        <span>{fieldLabel(key)}</span>
+                        {needsReview && <span className="text-xs font-medium text-amber-700">Needs review</span>}
+                      </label>
                       <input
                         type="text"
-                        value={editedExtraction[key] || value}
+                        value={value}
                         onChange={(e) => handleExtractionChange(key, e.target.value)}
-                        className="input"
-                        disabled={key === 'intent'}
+                        className={`input ${needsReview ? 'border-amber-300 bg-white focus:ring-amber-400' : ''}`}
+                        placeholder={`Add ${fieldLabel(key).toLowerCase()}`}
                       />
                     </div>
                   )
-                })}
+                    })}
+                  </div>
+                </div>
               </div>
 
               {/* Missing Fields Alert */}
@@ -342,7 +388,7 @@ export default function CreateReport() {
                     <div>
                       <p className="font-medium text-amber-800">Missing Required Information</p>
                       <p className="text-sm text-amber-700 mt-1">
-                        Please provide: <strong>{missingFields.join(', ')}</strong>
+                        Please add: <strong>{missingFields.map(fieldLabel).join(', ')}</strong>
                       </p>
                     </div>
                   </div>
@@ -387,8 +433,9 @@ export default function CreateReport() {
             <div className="p-4 bg-secondary-50 rounded-lg text-left space-y-3">
               <div><strong>Type:</strong> {reportTypes.find(t => t.value === selectedType)?.label}</div>
               <div><strong>Priority:</strong> {priority}</div>
-              <div><strong>Location:</strong> {location || editedExtraction.location || 'Not specified'}</div>
-              <div><strong>Description:</strong> {description || editedExtraction.product || 'Auto-generated from extraction'}</div>
+              <div><strong>Location:</strong> {editedExtraction.location || location || 'Not specified'}</div>
+              <div><strong>Description:</strong> {description || editedExtraction.issue_description || editedExtraction.product || reportText || 'No description'}</div>
+              <div><strong>Details checked:</strong> {reviewFields.filter(key => editedExtraction[key]).map(fieldLabel).join(', ') || 'General issue details'}</div>
             </div>
 
             <div className="flex gap-4">

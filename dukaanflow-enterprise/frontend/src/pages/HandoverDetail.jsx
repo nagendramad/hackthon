@@ -1,18 +1,27 @@
-import { useState, useEffect } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import api from '../services/api'
-import { 
-  ArrowRightLeft, 
-  User, 
-  Clock, 
-  Calendar,
-  MessageSquare,
-  ArrowLeft,
-  CheckCircle,
-  AlertTriangle,
-  Package,
-} from 'lucide-react'
+import { ArrowLeft, ArrowRightLeft, AlertTriangle, CheckCircle, Clock, User } from 'lucide-react'
 import toast from 'react-hot-toast'
+
+function parseItems(raw) {
+  if (!raw) return {}
+  if (typeof raw === 'object') return raw
+  try { return JSON.parse(raw) } catch { return { pending: [raw] } }
+}
+
+function normalizeGroups(items) {
+  if (Array.isArray(items)) return { pending: items, resolved: [], watch_next_shift: [] }
+  return {
+    pending: items.pending || items.pending_tasks || [],
+    resolved: items.resolved || items.resolved_items || [],
+    watch_next_shift: items.watch_next_shift || [
+      ...(items.unresolved_issues || []),
+      ...(items.expected_deliveries || []),
+      ...(items.notes || []),
+    ],
+  }
+}
 
 export default function HandoverDetail() {
   const { id } = useParams()
@@ -20,133 +29,86 @@ export default function HandoverDetail() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
+    const fetchHandover = async () => {
+      setLoading(true)
+      try {
+        const res = await api.get(`/handovers/${id}`)
+        setHandover(res.data)
+      } catch {
+        toast.error('Could not load this handover. Try again.')
+      } finally {
+        setLoading(false)
+      }
+    }
     fetchHandover()
   }, [id])
 
-  const fetchHandover = async () => {
-    setLoading(true)
-    try {
-      const res = await api.get(`/handovers/${id}`)
-      setHandover(res.data)
-    } catch (error) {
-      toast.error('Failed to load handover')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return ''
-    return new Date(dateStr).toLocaleString()
-  }
-
-  const pendingItems = handover?.pending_items ? JSON.parse(handover.pending_items) : {}
-
-  if (loading) {
-    return <div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-12 w-12 border-4 border-primary-500 border-t-transparent"></div></div>
-  }
+  if (loading) return <div className="space-y-5 animate-pulse"><div className="h-8 w-64 rounded bg-secondary-200" /><div className="grid gap-5 lg:grid-cols-3"><div className="space-y-5 lg:col-span-2"><div className="h-48 rounded-xl bg-secondary-200" /><div className="h-64 rounded-xl bg-secondary-200" /></div><div className="h-64 rounded-xl bg-secondary-200" /></div></div>
 
   if (!handover) {
-    return (
-      <div className="text-center py-12">
-        <ArrowRightLeft className="w-16 h-16 text-secondary-300 mx-auto mb-4" />
-        <h2 className="text-xl font-semibold text-secondary-900">Handover not found</h2>
-        <Link to="/handovers" className="btn-primary mt-4 inline-block">Back to Handovers</Link>
-      </div>
-    )
+    return <div className="card empty-state py-12"><ArrowRightLeft className="empty-state-icon" /><h2 className="text-lg font-semibold text-secondary-900">Handover not found</h2><Link to="/handovers" className="btn-primary mt-4">Back to handovers</Link></div>
   }
+
+  const groups = normalizeGroups(parseItems(handover.pending_items))
+  const hasItems = Object.values(groups).some(items => items.length)
+  const createdAt = handover.created_at ? new Date(handover.created_at).toLocaleString() : 'Date unavailable'
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link to="/handovers" className="p-2 hover:bg-secondary-100 rounded-lg">
-            <ArrowLeft className="w-5 h-5" />
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold text-secondary-900">Shift Handover</h1>
-            <p className="text-secondary-500">{handover.shift_name} Shift</p>
-          </div>
+      <header className="flex items-center gap-4">
+        <Link to="/handovers" aria-label="Back to handovers" className="rounded-lg p-2 hover:bg-secondary-100"><ArrowLeft className="h-5 w-5" /></Link>
+        <div>
+          <p className="eyebrow">Team continuity · {createdAt}</p>
+          <h1 className="page-title">{handover.shift_name} shift handover</h1>
+          <p className="text-secondary-500">{handover.department?.department_name || 'All departments'}</p>
         </div>
-      </div>
+      </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Main Content */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Summary */}
-          <div className="card p-6">
-            <h2 className="text-lg font-semibold text-secondary-900 mb-4">Handover Summary</h2>
-            <div className="p-4 bg-secondary-50 rounded-lg border border-secondary-200">
-              <p className="text-secondary-700 whitespace-pre-wrap">{handover.handover_summary || 'No summary provided'}</p>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="space-y-6 lg:col-span-2">
+          <section className="card p-6">
+            <h2 className="mb-4 text-lg font-semibold text-secondary-900">Shift summary</h2>
+            <div className="rounded-xl border border-secondary-200 bg-secondary-50 p-4">
+              <p className="whitespace-pre-wrap leading-6 text-secondary-700">{handover.handover_summary || 'No summary provided.'}</p>
             </div>
-          </div>
+          </section>
 
-          {/* Pending Items */}
-          <div className="card p-6">
-            <h2 className="text-lg font-semibold text-secondary-900 mb-4">Pending Items</h2>
-            {Object.keys(pendingItems).length === 0 ? (
-              <p className="text-secondary-500">No pending items recorded</p>
-            ) : (
-              <div className="space-y-4">
-                {Object.entries(pendingItems).map(([category, items]) => (
-                  items.length > 0 && (
-                    <div key={category}>
-                      <h3 className="font-medium text-secondary-900 mb-2 capitalize">{category.replace('_', ' ')}</h3>
-                      <ul className="space-y-2">
-                        {items.map((item, i) => (
-                          <li key={i} className="flex items-start gap-3 p-3 bg-secondary-50 rounded-lg">
-                            <span className="text-secondary-400 mt-1">•</span>
-                            <span className="text-secondary-700">{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )
+          <section className="card p-6">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div><h2 className="text-lg font-semibold text-secondary-900">Shift follow-up</h2><p className="text-sm text-secondary-500">Open work and context for the incoming team.</p></div>
+              {hasItems && <span className="badge bg-primary-50 text-primary-700">{Object.values(groups).reduce((total, items) => total + items.length, 0)} items</span>}
+            </div>
+            {!hasItems ? <div className="empty-state py-8"><CheckCircle className="empty-state-icon text-green-500" /><p className="text-secondary-600">No follow-up items recorded for this shift.</p></div> : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {[
+                  { key: 'pending', title: 'Pending', tone: 'border-amber-200 bg-amber-50', icon: Clock },
+                  { key: 'resolved', title: 'Resolved this shift', tone: 'border-green-200 bg-green-50', icon: CheckCircle },
+                  { key: 'watch_next_shift', title: 'Watch next shift', tone: 'border-blue-200 bg-blue-50', icon: AlertTriangle },
+                ].map(({ key, title, tone, icon: Icon }) => (
+                  <section key={key} className={`rounded-xl border p-4 ${tone}`}>
+                    <h3 className="flex items-center gap-2 font-semibold text-secondary-900"><Icon className="h-4 w-4" />{title}<span className="ml-auto rounded-full bg-white/80 px-2 py-0.5 text-xs">{groups[key].length}</span></h3>
+                    {groups[key].length ? <ul className="mt-3 space-y-2">{groups[key].map((item, index) => <li key={`${key}-${index}`} className="rounded-lg bg-white/80 p-3 text-sm leading-5 text-secondary-700">{item}</li>)}</ul> : <p className="mt-3 text-sm text-secondary-500">Nothing listed</p>}
+                  </section>
                 ))}
               </div>
             )}
-          </div>
+          </section>
         </div>
 
-        {/* Sidebar */}
-        <div className="space-y-6">
-          <div className="card p-6">
-            <h2 className="text-lg font-semibold text-secondary-900 mb-4">Handover Info</h2>
-            <dl className="space-y-4">
-              <div>
-                <dt className="text-sm text-secondary-500">Shift</dt>
-                <dd className="mt-1 font-medium">{handover.shift_name}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary-500">Department</dt>
-                <dd className="mt-1 font-medium">{handover.department?.department_name || 'All Departments'}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary-500">Outgoing Employee</dt>
-                <dd className="flex items-center gap-2 mt-1">
-                  <User className="w-4 h-4 text-secondary-400" />
-                  <span>{handover.outgoing_employee?.name}</span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary-500">Incoming Employee</dt>
-                <dd className="flex items-center gap-2 mt-1">
-                  <User className="w-4 h-4 text-secondary-400" />
-                  <span>{handover.incoming_employee?.name || 'Not assigned'}</span>
-                </dd>
-              </div>
-              <div>
-                <dt className="text-sm text-secondary-500">Created</dt>
-                <dd className="flex items-center gap-2 mt-1">
-                  <Clock className="w-4 h-4 text-secondary-400" />
-                  <span>{formatDate(handover.created_at)}</span>
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </div>
+        <aside className="card h-fit p-6">
+          <h2 className="mb-5 text-lg font-semibold text-secondary-900">Handover details</h2>
+          <dl className="space-y-4">
+            <Info label="Department" value={handover.department?.department_name || 'All departments'} />
+            <Info label="Outgoing teammate" value={handover.outgoing_employee?.name || 'Team member'} icon={User} />
+            <Info label="Incoming teammate" value={handover.incoming_employee?.name || 'Not assigned'} icon={User} />
+            <Info label="Created" value={createdAt} icon={Clock} />
+          </dl>
+        </aside>
       </div>
     </div>
   )
+}
+
+function Info({ label, value, icon: Icon }) {
+  return <div><dt className="text-sm text-secondary-500">{label}</dt><dd className="mt-1 flex items-center gap-2 font-medium text-secondary-800">{Icon && <Icon className="h-4 w-4 text-secondary-400" />}{value}</dd></div>
 }

@@ -5,12 +5,14 @@ Run this after setting up the database to create tables and seed demo data.
 """
 import sys
 import os
+import json
+from datetime import datetime, timedelta
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.core.database import engine, Base, SessionLocal
 from app.models.user import (
-    User, Role, Store, Department, Product,
-    UserRole, ReportStatus, TaskStatus, TaskPriority
+    User, Role, Store, Department, Product, OperationalReport,
+    UserRole, ReportStatus, ReportType, TaskStatus, TaskPriority, Task, ShiftHandover
 )
 from app.core.security import get_password_hash
 
@@ -177,6 +179,122 @@ def seed_data():
             if not existing:
                 product = Product(**prod_data)
                 db.add(product)
+
+        # Create a small, varied operations story for the first dashboard view.
+        # Each record is checked by a stable title/text so rerunning setup is safe.
+        db.flush()
+        demo_admin = db.query(User).filter(User.email == "admin@dukaanflow.com").first()
+        manager = db.query(User).filter(User.email == "manager@dukaanflow.com").first()
+        inventory_employee = db.query(User).filter(User.email == "inventory.emp@dukaanflow.com").first()
+        receiving_supervisor = db.query(User).filter(User.email == "receiving.sup@dukaanflow.com").first()
+        maintenance_supervisor = db.query(User).filter(User.email == "maint.sup@dukaanflow.com").first()
+
+        report_examples = [
+            {
+                "key": "demo-receiving-oil-discrepancy",
+                "department": "Receiving",
+                "employee": receiving_supervisor,
+                "type": ReportType.GOODS_DISCREPANCY,
+                "status": ReportStatus.PENDING,
+                "priority": TaskPriority.HIGH,
+                "description": "Five cartons of cooking oil missing from today’s supplier delivery.",
+                "location": "Receiving bay",
+                "text": "Invoice lists 55 cartons of cooking oil; 50 cartons were received from Sunrise Foods.",
+                "extracted": {"product": "Cooking Oil", "expected_quantity": 55, "received_quantity": 50, "supplier_name": "Sunrise Foods"},
+            },
+            {
+                "key": "demo-damaged-biscuits",
+                "department": "Quality Control",
+                "employee": inventory_employee,
+                "type": ReportType.DAMAGE_REPORT,
+                "status": ReportStatus.IN_REVIEW,
+                "priority": TaskPriority.NORMAL,
+                "description": "Twelve biscuit packets arrived damaged and were moved aside for review.",
+                "location": "Aisle 6",
+                "text": "Found 12 damaged biscuit packets in aisle 6 during the afternoon check.",
+                "extracted": {"product": "Biscuit packets", "quantity": 12, "location": "Aisle 6", "issue_type": "Damaged"},
+            },
+            {
+                "key": "demo-dairy-freezer",
+                "department": "Maintenance",
+                "employee": maintenance_supervisor,
+                "type": ReportType.MAINTENANCE_REPORT,
+                "status": ReportStatus.APPROVED,
+                "priority": TaskPriority.URGENT,
+                "description": "Dairy freezer temperature is above the safe range; technician requested.",
+                "location": "Dairy Section",
+                "text": "The dairy freezer is running warm and needs an urgent inspection.",
+                "extracted": {"equipment_name": "Dairy freezer", "issue_description": "Temperature above safe range", "location": "Dairy Section"},
+            },
+            {
+                "key": "demo-shelf-restock",
+                "department": "Inventory",
+                "employee": inventory_employee,
+                "type": ReportType.REPLENISHMENT_REQUEST,
+                "status": ReportStatus.RESOLVED,
+                "priority": TaskPriority.NORMAL,
+                "description": "Cooking oil shelf restocked after a low-stock alert.",
+                "location": "Aisle 3",
+                "text": "Cooking oil shelf was nearly empty in aisle 3 and has now been replenished.",
+                "extracted": {"product": "Cooking Oil", "location": "Aisle 3"},
+            },
+        ]
+        demo_reports = {}
+        for example in report_examples:
+            report = db.query(OperationalReport).filter(OperationalReport.description == example["description"]).first()
+            if not report:
+                report = OperationalReport(
+                    store_id=store.id,
+                    employee_id=example["employee"].id,
+                    department_id=departments[example["department"]].id,
+                    report_type=example["type"],
+                    original_text=example["text"],
+                    extracted_data=json.dumps(example["extracted"]),
+                    description=example["description"],
+                    location=example["location"],
+                    priority=example["priority"],
+                    status=example["status"],
+                )
+                db.add(report)
+                db.flush()
+            demo_reports[example["key"]] = report
+
+        task_examples = [
+            ("Inspect dairy freezer temperature", "Check the unit, record the temperature, and contact maintenance if it remains above the safe range.", maintenance_supervisor, demo_reports["demo-dairy-freezer"], TaskPriority.URGENT, TaskStatus.IN_PROGRESS, -1),
+            ("Reconcile cooking oil delivery", "Count cartons against invoice 1048 and confirm the discrepancy with the supplier.", receiving_supervisor, demo_reports["demo-receiving-oil-discrepancy"], TaskPriority.HIGH, TaskStatus.ASSIGNED, 1),
+            ("Remove damaged biscuit packets", "Keep the 12 damaged packets in the marked returns area and log disposal.", inventory_employee, demo_reports["demo-damaged-biscuits"], TaskPriority.NORMAL, TaskStatus.PENDING, 2),
+            ("Complete evening aisle 3 stock check", "Verify cooking oil shelf levels and record the closing count.", inventory_employee, demo_reports["demo-shelf-restock"], TaskPriority.LOW, TaskStatus.COMPLETED, -2),
+        ]
+        for title, description, assignee, report, priority, status, due_offset in task_examples:
+            task = db.query(Task).filter(Task.task_title == title, Task.report_id == report.id).first()
+            if not task:
+                task = Task(
+                    report_id=report.id,
+                    task_title=title,
+                    description=description,
+                    assigned_to=assignee.id if assignee else None,
+                    assigned_by=manager.id if manager else demo_admin.id,
+                    due_date=datetime.utcnow() + timedelta(days=due_offset),
+                    priority=priority,
+                    status=status,
+                    completed_at=datetime.utcnow() - timedelta(days=1) if status == TaskStatus.COMPLETED else None,
+                )
+                db.add(task)
+
+        if not db.query(ShiftHandover).filter(ShiftHandover.handover_summary == "Evening handover: freezer inspection is underway; delivery count needs follow-up.").first():
+            db.add(ShiftHandover(
+                store_id=store.id,
+                department_id=departments["Store Operations"].id,
+                outgoing_employee_id=manager.id if manager else demo_admin.id,
+                incoming_employee_id=inventory_employee.id if inventory_employee else None,
+                shift_name="Evening",
+                handover_summary="Evening handover: freezer inspection is underway; delivery count needs follow-up.",
+                pending_items=json.dumps({
+                    "pending": ["Reconcile the cooking oil delivery against invoice 1048"],
+                    "resolved": ["Cooking oil shelf in aisle 3 restocked"],
+                    "watch_next_shift": ["Check dairy freezer temperature after technician visit", "Confirm supplier response on the short shipment"],
+                }),
+            ))
         
         db.commit()
         print("Demo data seeded successfully!")
